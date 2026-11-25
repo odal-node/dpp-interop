@@ -1,0 +1,113 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {mkdirSync, mkdtempSync, readFileSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {dirname, join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {checkResult, loadSchema} from './validate-results.mjs';
+import {validate} from './validate.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const script = join(here, 'validate-results.mjs');
+const fixture = (name) => join(here, 'fixtures', name);
+const good = () => JSON.parse(readFileSync(fixture('result.good.json'), 'utf8'));
+const schema = loadSchema();
+
+const run = (...args) => spawnSync(process.execPath, [script, ...args], {encoding: 'utf8'});
+
+test('the good fixture validates', () => {
+  assert.deepEqual(checkResult(schema, good()), []);
+  assert.equal(run(fixture('result.good.json')).status, 0);
+});
+
+test('the static bad fixtures fail, and say where', () => {
+  const digest = run(fixture('result.bad-digest.json'));
+  assert.equal(digest.status, 1);
+  assert.match(digest.stderr, /\/image\/digest/);
+  const extra = run(fixture('result.bad-extra-member.json'));
+  assert.equal(extra.status, 1);
+  assert.match(extra.stderr, /\/extra: not a member/);
+});
+
+// Each mutation breaks one rule, and the check must name the member that breaks it.
+const MUTATIONS = {
+  'a missing required member': [(r) => delete r.register, /\/register: required/],
+  'an extra member at the top': [(r) => (r.extra = true), /\/extra: not a member/],
+  'an extra member in a nested object': [(r) => (r.run.extra = 1), /\/run\/extra: not a member/],
+  'a commit that is not 40 hex digits': [(r) => (r.source.commit = 'abc123'), /\/source\/commit/],
+  'an uppercase suite commit': [(r) => (r.suite.commit = r.suite.commit.toUpperCase()), /\/suite\/commit/],
+  'a digest without the algorithm': [(r) => (r.image.digest = r.image.digest.slice(7)), /\/image\/digest/],
+  'a date that is not a date-time': [(r) => (r.run.date = '2026-01-02'), /\/run\/date/],
+  'a date that is not a day': [(r) => (r.run.date = '2026-02-30T00:00:00Z'), /\/run\/date/],
+  'a negative row count': [(r) => (r.rows.failed = -1), /\/rows\/failed: -1 is below 0/],
+  'a fractional row count': [(r) => (r.rows.passed = 1.5), /\/rows\/passed: expected integer/],
+  'a verified flag that is a string': [(r) => (r.attestation.verified = 'yes'), /\/attestation\/verified: expected boolean/],
+  'disclosures that are not strings': [(r) => (r.disclosures = [1]), /\/disclosures\/0: expected string/],
+  'a project that is not run here': [(r) => (r.project = 'dpp-engine'), /\/project/],
+  'a register that is not a register URL': [(r) => (r.register = 'dpp-core'), /\/register/],
+  'ran that is not passed plus failed': [(r) => (r.rows.ran = 9), /ran is not passed plus failed/],
+  'an image tag that is not the version': [(r) => (r.image.tag = '0.25.1'), /image\/tag/],
+};
+for (const [name, [mutate, message]] of Object.entries(MUTATIONS)) {
+  test(`fails on ${name}`, () => {
+    const result = good();
+    mutate(result);
+    const problems = checkResult(schema, result);
+    assert.ok(problems.length > 0, 'a mutated result must not validate');
+    assert.match(problems.join('\n'), message);
+  });
+}
+
+test('empty disclosures are valid', () => {
+  const result = good();
+  result.disclosures = [];
+  assert.deepEqual(checkResult(schema, result), []);
+});
+
+test('the validator refuses a keyword it does not enforce', () => {
+  assert.throws(() => validate({oneOf: []}, 1), /does not support the schema keyword 'oneOf'/);
+});
+
+test('every schema keyword in use is one the validator enforces', () => {
+  // `validate` throws on an unknown keyword while it walks the schema, so one pass over
+  // a valid value that reaches every member is enough.
+  assert.doesNotThrow(() => validate(schema, good()));
+});
+
+function ledger(files) {
+  const root = mkdtempSync(join(tmpdir(), 'ledger-'));
+  for (const [path, content] of Object.entries(files)) {
+    mkdirSync(join(root, dirname(path)), {recursive: true});
+    writeFileSync(join(root, path), content);
+  }
+  return root;
+}
+
+test('an empty or absent ledger passes', () => {
+  const root = ledger({'results/README.md': 'x'});
+  const empty = run(join(root, 'results'));
+  assert.equal(empty.status, 0, empty.stderr);
+  assert.match(empty.stdout, /no results yet/);
+  assert.equal(run(join(root, 'nothing-here')).status, 1, 'a named path that does not exist fails');
+});
+
+test('a result under its own release folder passes, and under another one fails', () => {
+  const text = readFileSync(fixture('result.good.json'), 'utf8');
+  const root = ledger({
+    'results/dpp-core/0.25.0/vc-jose-cose/result.json': text,
+    'results/dpp-core/0.26.0/vc-jose-cose/result.json': text,
+  });
+  const own = run(join(root, 'results/dpp-core/0.25.0'));
+  assert.equal(own.status, 0, own.stderr);
+  const other = run(join(root, 'results/dpp-core/0.26.0'));
+  assert.equal(other.status, 1);
+  assert.match(other.stderr, /\/version: is 0\.25\.0, and the file is under 0\.26\.0/);
+});
+
+test('a file that is not JSON fails', () => {
+  const root = ledger({'results/dpp-core/0.25.0/vc-jose-cose/result.json': '{'});
+  const result = run(join(root, 'results'));
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /not readable as JSON/);
+});

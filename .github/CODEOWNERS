@@ -1,0 +1,22 @@
+# =============================================================================
+# CODEOWNERS - Odal Node dpp-interop
+# https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+#
+# Rules are evaluated bottom-up; last matching rule wins.
+# All teams/users below must exist in the github.com/odal-node org.
+# =============================================================================
+
+# Default: all files require review from a maintainer
+*                                   @odal-node/maintainers
+
+# Legal - require maintainer + legal representative review
+LICENSE                             @odal-node/maintainers @odal-node/legal
+
+# Security policy, workflows, the image recipe and the result schema: what judges a
+# release, and what a release publishes
+SECURITY.md                         @odal-node/maintainers
+/.github/                           @odal-node/maintainers
+/images/                            @odal-node/maintainers
+/schemas/                           @odal-node/maintainers
+/scripts/                           @odal-node/maintainers
+/results/                           @odal-node/maintainers

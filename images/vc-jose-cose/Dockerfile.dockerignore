@@ -1,0 +1,10 @@
+# Only what the Dockerfile copies out of the dpp-core checkout that is the build
+# context. Everything else there stays out of the context, including `.git`, every
+# `target/` and anything untracked.
+*
+!Cargo.toml
+!crates
+!benches
+!w3c-suites
+**/target
+**/node_modules

@@ -1,0 +1,29 @@
+version: 2
+
+# Actions only. Every pin is a full commit SHA with its version in a comment, and
+# Dependabot moves both. A release waits a week (`cooldown`) before it is proposed: a
+# release that is malicious or broken is usually withdrawn within days, and nothing in
+# this repository needs to be first to adopt one. Security updates ignore the cooldown.
+#
+# Not watched, and moved by hand on purpose:
+#   - the base images in `images/vc-jose-cose/Dockerfile`, which are pinned by digest.
+#     A different base image is a different harness binary, and moving one is a
+#     deliberate edit with the tag and the digest changed together, and with dpp-core's
+#     toolchain pin as the guard (`scripts/toolchain-guard.mjs`);
+#   - the zizmor and actionlint releases in `lint.yml`, downloaded by URL and checked
+#     against a recorded SHA-256.
+updates:
+  # "/" covers `.github/workflows`; the composite action under `.github/actions` has to
+  # be named as well, or the pins inside it are never proposed for update.
+  - package-ecosystem: github-actions
+    directories:
+      - "/"
+      - "/.github/actions/*"
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    labels:
+      - dependencies
+      - ci

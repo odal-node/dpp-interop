@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A recorded result",
+  "description": "One run of a suite that someone else wrote, against one released artifact. It records what was run and what happened. It restates no claim: whether a project claims conformance is said in that project's own standards register, which the `register` member points at.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["project", "version", "source", "image", "suite", "run", "rows", "disclosures", "attestation", "register"],
+  "properties": {
+    "project": {
+      "description": "The Odal Node project whose release was run.",
+      "enum": ["dpp-core"]
+    },
+    "version": {
+      "description": "The release, without the leading v.",
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "source": {
+      "description": "The release that was built into the image.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repository", "commit"],
+      "properties": {
+        "repository": {"type": "string", "pattern": "^https://github\\.com/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$"},
+        "commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"}
+      }
+    },
+    "image": {
+      "description": "The image that was run, and that was pushed: the same bytes.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "tag", "digest"],
+      "properties": {
+        "name": {"type": "string", "pattern": "^ghcr\\.io/[a-z0-9._/-]+$"},
+        "tag": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+        "digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"}
+      }
+    },
+    "suite": {
+      "description": "The suite, pinned by the commit that was run. It belongs to someone else.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repository", "commit"],
+      "properties": {
+        "repository": {"type": "string", "pattern": "^https://github\\.com/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$"},
+        "commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"}
+      }
+    },
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["url", "date"],
+      "properties": {
+        "url": {"type": "string", "pattern": "^https://github\\.com/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/actions/runs/[0-9]+$"},
+        "date": {"type": "string", "format": "date-time"}
+      }
+    },
+    "rows": {
+      "description": "Rows of the suite, as its own report counts them. `ran` is `passed` plus `failed`; a skipped row did not run.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ran", "passed", "failed", "skipped"],
+      "properties": {
+        "ran": {"type": "integer", "minimum": 0},
+        "passed": {"type": "integer", "minimum": 0},
+        "failed": {"type": "integer", "minimum": 0},
+        "skipped": {"type": "integer", "minimum": 0}
+      }
+    },
+    "disclosures": {
+      "description": "What the run did not cover or did differently from a full run of the suite, one plain statement each. Empty when there is nothing to say.",
+      "type": "array",
+      "items": {"type": "string", "minLength": 1}
+    },
+    "attestation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["verified", "output"],
+      "properties": {
+        "verified": {"description": "Whether `gh attestation verify` accepted the image digest.", "type": "boolean"},
+        "output": {"description": "What it printed.", "type": "string"}
+      }
+    },
+    "register": {
+      "description": "The project's standards register, where any claim is made. This record makes none.",
+      "type": "string",
+      "pattern": "^https://github\\.com/odal-node/[A-Za-z0-9._-]+/blob/[^\\s]+$"
+    }
+  }
+}

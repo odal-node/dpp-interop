@@ -1,0 +1,107 @@
+# Runs the released-artifact procedure on every pull request and every push to main,
+# against dpp-core's `main`, so that a change to the recipe is judged before it is
+# used on a release, and so that a change in dpp-core that breaks the recipe is seen
+# here first.
+#
+# Deliberately not path-filtered. A filtered check never reports on a pull request
+# that does not touch its paths, so it can never be made a required check without
+# blocking every other pull request. The run is a few minutes.
+#
+# Nothing here publishes. The token is read-only, and no job has a secret.
+name: Pull request
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  scripts:
+    name: The scripts pass their tests and the ledger validates
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Node 24, as the suite run below uses.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+
+      - name: The scripts pass their tests
+        run: node --test "scripts/**/*.test.mjs"
+
+      # `results/` is empty today, and an empty ledger passes. Once results exist, each
+      # one is held to the schema and to the rules the schema cannot say.
+      - name: Every recorded result is valid
+        run: node scripts/validate-results.mjs results
+
+      # A validator that accepts everything proves nothing, so a result that must be
+      # refused is refused here, on every run.
+      - name: A bad result is refused
+        run: |
+          for bad in scripts/fixtures/result.bad-*.json; do
+            if node scripts/validate-results.mjs "$bad"; then
+              echo "::error::the validator accepted $bad"
+              exit 1
+            fi
+          done
+
+  suite:
+    name: dpp-vc gets the expected verdict on every row it implements
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Public, so no token is needed, and none is kept. Its `main`, because a pull
+      # request here is about the recipe and the recipe is used on what dpp-core has.
+      - name: Check out dpp-core
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: odal-node/dpp-core
+          ref: main
+          path: core
+          persist-credentials: false
+
+      # Node for the scripts that run before the action installs its own.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+
+      - name: The image recipe builds with dpp-core's toolchain
+        run: node scripts/toolchain-guard.mjs core
+
+      - name: Run the suite
+        id: run
+        uses: ./.github/actions/vc-jose-cose-run # zizmor: ignore[self-repository] the `$/` form is newer than the actionlint and zizmor versions pinned in lint.yml
+        with:
+          core-path: core
+
+      # The negative control. A report in which one row that passed has failed must be
+      # refused by dpp-core's checker. A checker that exits 0 here would let any run
+      # through, and every green run above would mean nothing.
+      - name: A report with one flipped row is refused
+        env:
+          REPORT: ${{ steps.run.outputs.report-path }}
+          SUITE: ${{ steps.run.outputs.suite-path }}
+        run: |
+          node scripts/flip-report.mjs "$REPORT" "$RUNNER_TEMP/flipped.json"
+          cd "$SUITE"
+          if node "$GITHUB_WORKSPACE/core/w3c-suites/vc-jose-cose/check-run.mjs" "$RUNNER_TEMP/flipped.json"; then
+            echo "::error::check-run.mjs accepted a report in which a row was flipped"
+            exit 1
+          fi
+          echo "check-run.mjs refused the flipped report, as it must"

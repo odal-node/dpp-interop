@@ -1,0 +1,43 @@
+// The body of the issue that a release run opens so that its result is recorded.
+//
+//   node scripts/release-issue-body.mjs --project dpp-core --version 0.25.0 \
+//     --digest sha256:<64 hex> --run-url <url> --artifact <name>
+//
+// Nothing writes a result into this repository from a workflow: no job holds
+// `contents: write`. A person adds it through a pull request, and this is that
+// person's checklist.
+
+import {pathToFileURL} from 'node:url';
+
+export function releaseIssueBody({project, version, digest, runUrl, artifact}) {
+  return `The release run for ${project} ${version} pushed \`${digest}\`.
+
+Run: ${runUrl}
+Artifact: \`${artifact}\` (the result, the suite's raw report and the attestation check)
+
+- [ ] Add the artifact's files through a pull request, to \`results/${project}/${version}/vc-jose-cose/\`.
+- [ ] Verify the attestation: \`gh attestation verify oci://ghcr.io/odal-node/vc-jose-cose-suite:${version} -R odal-node/dpp-interop\`.
+- [ ] On the first publish only: make the GHCR package public in its package settings.
+- [ ] If the features the harness implements changed, update \`submissions/\`.
+`;
+}
+
+function main() {
+  const options = {};
+  const args = process.argv.slice(2);
+  for (let i = 0; i < args.length; i += 2) {
+    const name = args[i]?.replace(/^--/, '');
+    if (!['project', 'version', 'digest', 'run-url', 'artifact'].includes(name) || args[i + 1] === undefined) {
+      console.error('usage: node scripts/release-issue-body.mjs --project P --version V --digest D --run-url U --artifact A');
+      process.exit(2);
+    }
+    options[name] = args[i + 1];
+  }
+  if (Object.keys(options).length !== 5) {
+    console.error('release-issue-body: all five options are required');
+    process.exit(2);
+  }
+  process.stdout.write(releaseIssueBody({...options, runUrl: options['run-url']}));
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();

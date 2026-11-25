@@ -1,0 +1,48 @@
+# yaml-language-server: $schema=https://storage.googleapis.com/coderabbit_public_assets/schema.v2.json
+
+# Reviews here are asked for, not ambient. A pull request is reviewed when it carries
+# the `review-ready` label, or when someone comments `@coderabbitai review` on it.
+# Apply the label when the branch is finished, and not before: re-review on push is
+# off, so a labelled pull request gets one pass.
+#
+# What CI decides (the script tests, actionlint, zizmor, the suite run) needs no
+# second opinion. This points a review at the rules that cost something when broken
+# and that nothing mechanical checks, which are in CLAUDE.md.
+language: en-US
+
+reviews:
+  profile: assertive
+
+  auto_review:
+    enabled: false
+    labels:
+      - "review-ready"
+    auto_incremental_review: false
+
+  review_status: false
+
+  path_instructions:
+    - path: "**"
+      instructions: >-
+        This repository is public. Hold the diff to CLAUDE.md, in particular: nothing
+        names, links or describes a repository that is not public; no internal
+        planning taxonomy, ADR numbers, commercial state or named third parties in
+        non-public arrangements; no conformance claim, and none of the words
+        "conformant", "certified", "compliant" or "W3C-approved" about a result.
+        Every changed line should trace to the stated purpose of the pull request.
+
+    - path: ".github/**"
+      instructions: >-
+        Every action is pinned by full commit SHA with a version comment. Top-level
+        permissions are read-only and widened per job with a reason. Every checkout
+        sets persist-credentials false. No pull_request_target. No `${{ }}` of an
+        input or event field inside `run:`; it goes through `env:`. No job holds
+        contents: write.
+
+knowledge_base:
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - "**/CLAUDE.md"
+      - "SECURITY.md"
+      - "README.md"

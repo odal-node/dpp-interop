@@ -1,0 +1,51 @@
+name: A recorded result looks wrong
+description: A result under results/ does not match what you get when you run the suite yourself.
+title: "Result looks wrong: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This repository records runs of other people's test suites. It certifies nothing. If a recorded run does not match what you see, say which row and what you saw. For a vulnerability, do not use this form: follow SECURITY.md.
+  - type: dropdown
+    id: project
+    attributes:
+      label: Project
+      options:
+        - dpp-core
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The release, such as 0.25.0.
+    validations:
+      required: true
+  - type: input
+    id: suite
+    attributes:
+      label: Suite
+      description: The suite and, if you know it, its commit, such as w3c/vc-jose-cose-test-suite at a commit.
+    validations:
+      required: true
+  - type: input
+    id: row
+    attributes:
+      label: Row
+      description: The row of the suite, by its number and title.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      description: The verdict or the figure you expected, and why.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: The command you ran, the output, and the image digest or commit you ran it against.
+    validations:
+      required: true

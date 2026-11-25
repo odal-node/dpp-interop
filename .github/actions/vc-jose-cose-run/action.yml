@@ -1,0 +1,187 @@
+name: Run the W3C VC-JOSE-COSE suite against a dpp-core checkout
+description: >-
+  Builds the harness image from a dpp-core checkout, runs the W3C VC-JOSE-COSE test
+  suite against it at the commit that checkout pins, and holds the run to what dpp-core
+  declares with dpp-core's own strict checker.
+
+# One definition, used by pr.yml, release.yml and canary.yml, so that the three cannot
+# drift apart: a release is judged by exactly the procedure a pull request is.
+#
+# What stays in dpp-core, and is read from the checkout at the commit being built:
+# the harness, `check-run.mjs` and its test, `localConfig.cjs`, and the suite commit
+# (`SUITE_COMMIT` in dpp-core's own workflow). Nothing of them is copied here.
+#
+# The calling job checks this repository out at the workspace root first (the scripts
+# are read from there) and dpp-core at `inputs.core-path`. This action checks out the
+# suite and nothing else, so it never needs more than `contents: read`.
+inputs:
+  core-path:
+    description: Path of the dpp-core checkout, relative to the workspace.
+    required: true
+  image-tag:
+    description: The local tag of the image this run builds and runs.
+    required: false
+    default: vc-jose-cose-suite:local
+  image-version:
+    description: The value of the image's `org.opencontainers.image.version` label.
+    required: false
+    default: 0.0.0-unreleased
+  suite-path:
+    description: Where the suite is checked out, relative to the workspace.
+    required: false
+    default: target/vc-jose-cose-test-suite
+outputs:
+  report-path:
+    description: Absolute path of the suite's JSON report.
+    value: ${{ steps.report.outputs.path }}
+  image-id:
+    description: The ID of the image that was run.
+    value: ${{ steps.image.outputs.id }}
+  suite-commit:
+    description: The commit of the suite that was run.
+    value: ${{ steps.pin.outputs.commit }}
+  suite-path:
+    description: Absolute path of the suite checkout.
+    value: ${{ steps.report.outputs.suite }}
+
+runs:
+  using: composite
+  steps:
+    # dpp-core names the suite commit in one place, and a run that cannot read one
+    # fails here, loudly, before anything is built.
+    - name: Read the suite commit dpp-core pins
+      id: pin
+      shell: bash
+      env:
+        CORE_PATH: ${{ inputs.core-path }}
+      run: |
+        commit="$(node "$GITHUB_WORKSPACE/scripts/suite-commit.mjs" "$GITHUB_WORKSPACE/$CORE_PATH")"
+        echo "commit=${commit}" >> "$GITHUB_OUTPUT"
+
+    - name: Check out the W3C VC-JOSE-COSE test suite
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        repository: w3c/vc-jose-cose-test-suite
+        ref: ${{ steps.pin.outputs.commit }}
+        path: ${{ inputs.suite-path }}
+        persist-credentials: false
+
+    # Node 24, not the latest LTS (26): the suite's pinned lockfile has mocha 10.7.3,
+    # whose bundled yargs 16 fails to load on Node 26 ("require is not defined in ES
+    # module scope") before any row runs. Move to the latest LTS once the suite's
+    # pinned commit carries a mocha that loads on it. The suite's files stay unpatched.
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: "24"
+
+    # From the suite's own lockfile, with install scripts off.
+    - name: Install the suite
+      shell: bash
+      working-directory: ${{ inputs.suite-path }}
+      run: npm ci --ignore-scripts --no-audit --no-fund
+
+    # dpp-core's checker has tests of its own, run against the suite's `test-mapping.js`
+    # just installed. Each case runs `check-run.mjs` on a report it has made, and the
+    # step fails if the checker does not give the exit status and message that case
+    # expects. A checker that was changed to pass everything fails here first.
+    - name: The checker passes its own tests
+      shell: bash
+      env:
+        CORE_PATH: ${{ inputs.core-path }}
+        SUITE_PATH: ${{ inputs.suite-path }}
+      run: |
+        SUITE_ROOT="$GITHUB_WORKSPACE/$SUITE_PATH" \
+          node --test "$GITHUB_WORKSPACE/$CORE_PATH/w3c-suites/vc-jose-cose/check-run.test.mjs"
+
+    # The build context is the dpp-core checkout. The `.dockerignore` next to the
+    # Dockerfile is honoured by BuildKit although the Dockerfile is outside the
+    # context, so no copy of it is made (see images/vc-jose-cose/README.md).
+    - name: Build the image
+      id: image
+      shell: bash
+      env:
+        CORE_PATH: ${{ inputs.core-path }}
+        IMAGE_TAG: ${{ inputs.image-tag }}
+        IMAGE_VERSION: ${{ inputs.image-version }}
+      run: |
+        core_commit="$(git -C "$GITHUB_WORKSPACE/$CORE_PATH" rev-parse HEAD)"
+        docker build \
+          --file "$GITHUB_WORKSPACE/images/vc-jose-cose/Dockerfile" \
+          --build-arg "IMAGE_VERSION=${IMAGE_VERSION}" \
+          --build-arg "CORE_COMMIT=${core_commit}" \
+          --tag "$IMAGE_TAG" \
+          "$GITHUB_WORKSPACE/$CORE_PATH"
+        echo "id=$(docker image inspect "$IMAGE_TAG" --format '{{.Id}}')" >> "$GITHUB_OUTPUT"
+
+    # The two files the suite has no other way to be given. `localConfig.cjs` is the
+    # supported way to register an implementation with its
+    # `vc-test-suite-implementations` package, and with one present only the
+    # implementations it names run. It is dpp-core's, from the checkout. The suite
+    # starts every row with `docker compose -f ./implementations/compose.yml`, so that
+    # file is replaced by this repository's, which lists the implementation alone.
+    - name: Register the implementation
+      shell: bash
+      env:
+        CORE_PATH: ${{ inputs.core-path }}
+        SUITE_PATH: ${{ inputs.suite-path }}
+      run: |
+        suite="$GITHUB_WORKSPACE/$SUITE_PATH"
+        cp "$GITHUB_WORKSPACE/$CORE_PATH/w3c-suites/vc-jose-cose/localConfig.cjs" "$suite/localConfig.cjs"
+        cp "$GITHUB_WORKSPACE/images/vc-jose-cose/compose.yml" "$suite/implementations/compose.yml"
+        # The container runs as the runner's user and writes into this directory.
+        mkdir -p "$suite/tests/output"
+        chmod 0755 "$suite/tests/output"
+        rm -f "$suite"/tests/output/*.json
+
+    - name: Record what is actually being run
+      shell: bash
+      env:
+        CORE_PATH: ${{ inputs.core-path }}
+        SUITE_PATH: ${{ inputs.suite-path }}
+        IMAGE_TAG: ${{ inputs.image-tag }}
+      run: |
+        echo "node $(node --version)"
+        git -C "$GITHUB_WORKSPACE/$SUITE_PATH" log -1 --format='w3c/vc-jose-cose-test-suite %H (%cs)'
+        git -C "$GITHUB_WORKSPACE/$CORE_PATH" log -1 --format='dpp-core %H (%cs)'
+        docker image inspect "$IMAGE_TAG" --format 'image {{.Id}}, user {{.Config.User}}'
+
+    # The `json` reporter, because the suite's own reporter writes an HTML page. The
+    # container runs as the runner's user: it writes its verdicts into the
+    # bind-mounted `tests/output`, which that user owns.
+    - name: Run the suite
+      id: suite
+      shell: bash
+      working-directory: ${{ inputs.suite-path }}
+      env:
+        SUITE_IMAGE: ${{ inputs.image-tag }}
+      run: |
+        SUITE_UID="$(id -u)" SUITE_GID="$(id -g)" npx mocha tests/ \
+          --reporter json --reporter-option output=report.json \
+          --timeout 150000 --preserve-symlinks
+
+    # The suite's own exit status passes a run in which every row was skipped.
+    # dpp-core's checker reads the report and fails unless every row of every enabled
+    # feature ran and got the expected verdict. It reads `localConfig.cjs` and
+    # `tests/test-mapping.js` from the directory it runs in.
+    - name: Every row of every enabled feature ran and got the expected verdict
+      id: report
+      if: ${{ !cancelled() && steps.suite.outcome != 'skipped' }}
+      shell: bash
+      working-directory: ${{ inputs.suite-path }}
+      env:
+        CORE_PATH: ${{ inputs.core-path }}
+      run: |
+        echo "path=${PWD}/report.json" >> "$GITHUB_OUTPUT"
+        echo "suite=${PWD}" >> "$GITHUB_OUTPUT"
+        node "$GITHUB_WORKSPACE/$CORE_PATH/w3c-suites/vc-jose-cose/check-run.mjs" report.json
+
+    # What failed, in a form that can be read without rerunning anything.
+    - name: Keep the verdicts
+      if: failure()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: vc-jose-cose-failure
+        path: |
+          ${{ inputs.suite-path }}/report.json
+          ${{ inputs.suite-path }}/tests/output
+        retention-days: 7
