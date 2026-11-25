@@ -3,8 +3,8 @@
 # `target/` and anything untracked.
 *
 !Cargo.toml
+!Cargo.lock
 !crates
 !benches
-!w3c-suites
 **/target
 **/node_modules

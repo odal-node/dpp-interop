@@ -55,13 +55,13 @@ git -C "$suite" fetch --depth 1 https://github.com/w3c/vc-jose-cose-test-suite.g
 git -C "$suite" checkout FETCH_HEAD
 (cd "$suite" && npm ci --ignore-scripts --no-audit --no-fund)
 
-cp "$core/w3c-suites/vc-jose-cose/localConfig.cjs" "$suite/localConfig.cjs"
+cp "$core/.github/oracle/vc-jose-cose/localConfig.cjs" "$suite/localConfig.cjs"
 cp images/vc-jose-cose/compose.yml "$suite/implementations/compose.yml"
 mkdir -p "$suite/tests/output" && rm -f "$suite"/tests/output/*.json
 
 (cd "$suite" && SUITE_UID="$(id -u)" SUITE_GID="$(id -g)" npx mocha tests/ \
   --reporter json --reporter-option output=report.json --timeout 150000 --preserve-symlinks)
-(cd "$suite" && node "$core/w3c-suites/vc-jose-cose/check-run.mjs" report.json)
+(cd "$suite" && node "$core/.github/oracle/vc-jose-cose/check-run.mjs" report.json)
 ```
 
 The last command prints each row's verdict beside the one the suite expects, and fails unless every row of every enabled feature ran and got it. `target/` is ignored by git.

@@ -2,9 +2,10 @@
 # checkout.
 #
 # The build context is a dpp-core checkout, not this repository. Every path COPYed
-# below is a path in dpp-core, because the harness takes `dpp-vc` and `dpp-crypto` by
-# path. This Dockerfile lives here so that the recipe that judges a release is kept
-# apart from the code being judged:
+# below is a path in dpp-core. The harness is the `vc-jose-cose-suite` binary of the
+# `dpp-tests` crate, a member of dpp-core's root workspace, so the build reads the
+# workspace manifest, its lockfile and every member. This Dockerfile lives here so
+# that the recipe that judges a release is kept apart from the code being judged:
 #
 #   docker build \
 #     --file images/vc-jose-cose/Dockerfile \
@@ -28,18 +29,17 @@
 FROM rust:1.100.0-slim-bookworm@sha256:7c7d4eb4d05b7781187a327809466cfddf29753f6defdc3d19a0e291951b7a37 AS build
 
 WORKDIR /src
-# The workspace manifest and its members, because a crate taken by path reads the
-# fields it inherits from the workspace it sits in.
-COPY Cargo.toml ./
+# The workspace manifest, its lockfile and its members: `dpp-tests` and the crates it
+# takes by path read the fields they inherit from the workspace they sit in, and
+# cargo reads every member's manifest to resolve the workspace.
+COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
 COPY benches ./benches
-COPY w3c-suites ./w3c-suites
 
-WORKDIR /src/w3c-suites/vc-jose-cose
 # Cargo reads this when it is set, and builds on every core when it is not.
 ARG CARGO_BUILD_JOBS
-# `--locked`: the lockfile in this directory is what is built, or the build fails.
-RUN cargo build --release --locked
+# `--locked`: the lockfile of the workspace is what is built, or the build fails.
+RUN cargo build --release --locked -p dpp-tests --bin vc-jose-cose-suite
 
 # Distroless `cc`: glibc and the C runtime the binary links, with no shell and no
 # package manager. It is the same Debian release as the builder.
@@ -57,7 +57,7 @@ LABEL org.opencontainers.image.title="vc-jose-cose-suite" \
       org.opencontainers.image.version="${IMAGE_VERSION}" \
       io.odal-node.dpp-core.commit="${CORE_COMMIT}"
 
-COPY --from=build /src/w3c-suites/vc-jose-cose/target/release/vc-jose-cose-suite /usr/local/bin/vc-jose-cose-suite
+COPY --from=build /src/target/release/vc-jose-cose-suite /usr/local/bin/vc-jose-cose-suite
 
 # Not root. The suite mounts its `tests/` directory at /tests and this process writes
 # the verdict there, so whoever runs the image either runs it as the user that owns

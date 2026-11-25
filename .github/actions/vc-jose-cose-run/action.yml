@@ -91,7 +91,7 @@ runs:
         SUITE_PATH: ${{ inputs.suite-path }}
       run: |
         SUITE_ROOT="$GITHUB_WORKSPACE/$SUITE_PATH" \
-          node --test "$GITHUB_WORKSPACE/$CORE_PATH/w3c-suites/vc-jose-cose/check-run.test.mjs"
+          node --test "$GITHUB_WORKSPACE/$CORE_PATH/.github/oracle/vc-jose-cose/check-run.test.mjs"
 
     # The build context is the dpp-core checkout. The `.dockerignore` next to the
     # Dockerfile is honoured by BuildKit although the Dockerfile is outside the
@@ -126,7 +126,7 @@ runs:
         SUITE_PATH: ${{ inputs.suite-path }}
       run: |
         suite="$GITHUB_WORKSPACE/$SUITE_PATH"
-        cp "$GITHUB_WORKSPACE/$CORE_PATH/w3c-suites/vc-jose-cose/localConfig.cjs" "$suite/localConfig.cjs"
+        cp "$GITHUB_WORKSPACE/$CORE_PATH/.github/oracle/vc-jose-cose/localConfig.cjs" "$suite/localConfig.cjs"
         cp "$GITHUB_WORKSPACE/images/vc-jose-cose/compose.yml" "$suite/implementations/compose.yml"
         # The container runs as the runner's user and writes into this directory.
         mkdir -p "$suite/tests/output"
@@ -173,7 +173,7 @@ runs:
       run: |
         echo "path=${PWD}/report.json" >> "$GITHUB_OUTPUT"
         echo "suite=${PWD}" >> "$GITHUB_OUTPUT"
-        node "$GITHUB_WORKSPACE/$CORE_PATH/w3c-suites/vc-jose-cose/check-run.mjs" report.json
+        node "$GITHUB_WORKSPACE/$CORE_PATH/.github/oracle/vc-jose-cose/check-run.mjs" report.json
 
     # What failed, in a form that can be read without rerunning anything.
     - name: Keep the verdicts

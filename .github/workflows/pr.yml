@@ -100,7 +100,7 @@ jobs:
         run: |
           node scripts/flip-report.mjs "$REPORT" "$RUNNER_TEMP/flipped.json"
           cd "$SUITE"
-          if node "$GITHUB_WORKSPACE/core/w3c-suites/vc-jose-cose/check-run.mjs" "$RUNNER_TEMP/flipped.json"; then
+          if node "$GITHUB_WORKSPACE/core/.github/oracle/vc-jose-cose/check-run.mjs" "$RUNNER_TEMP/flipped.json"; then
             echo "::error::check-run.mjs accepted a report in which a row was flipped"
             exit 1
           fi
