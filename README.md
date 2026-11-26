@@ -35,38 +35,14 @@ When this repository states a claim, the claim will name its conformance class, 
 
 ## Reproduce a run
 
-Docker and Node 24 are needed. The suite's own mocha does not start under Node 26. dpp-core is checked out beside this repository, at the release to run.
+Git, Docker with Compose and Node 24 are needed. The suite's own mocha does not start under Node 26. Check dpp-core out at the release to run, then point the script at that checkout:
 
 ```bash
-core="$(cd ../dpp-core && pwd)"
-git -C "$core" checkout v0.25.0
-
-node scripts/toolchain-guard.mjs "$core"
-
-docker build \
-  --file images/vc-jose-cose/Dockerfile \
-  --build-arg IMAGE_VERSION=0.25.0 \
-  --build-arg CORE_COMMIT="$(git -C "$core" rev-parse HEAD)" \
-  --tag vc-jose-cose-suite:local \
-  "$core"
-
-suite=target/vc-jose-cose-test-suite
-commit="$(node scripts/suite-commit.mjs "$core")"
-git init "$suite"
-git -C "$suite" fetch --depth 1 https://github.com/w3c/vc-jose-cose-test-suite.git "$commit"
-git -C "$suite" checkout FETCH_HEAD
-(cd "$suite" && npm ci --ignore-scripts --no-audit --no-fund)
-
-cp "$core/.github/oracle/vc-jose-cose/localConfig.cjs" "$suite/localConfig.cjs"
-cp images/vc-jose-cose/compose.yml "$suite/implementations/compose.yml"
-mkdir -p "$suite/tests/output" && rm -f "$suite"/tests/output/*.json
-
-(cd "$suite" && SUITE_UID="$(id -u)" SUITE_GID="$(id -g)" npx mocha tests/ \
-  --reporter json --reporter-option output=report.json --timeout 150000 --preserve-symlinks)
-(cd "$suite" && node "$core/.github/oracle/vc-jose-cose/check-run.mjs" report.json)
+git -C ../dpp-core checkout v0.25.0
+bash scripts/reproduce.sh ../dpp-core 0.25.0
 ```
 
-The last command prints each row's verdict beside the one the suite expects, and fails unless every row of every enabled feature ran and got it. `target/` is ignored by git.
+`scripts/reproduce.sh` builds the harness image from the checkout. It then fetches the suite at the commit dpp-core pins, runs it with `dpp-vc` as the only implementation, and judges the report with dpp-core's `check-run.mjs`. That last step prints each row's verdict beside the one the suite expects, and fails unless every row of every enabled feature ran and got it. Run it from a filesystem that keeps ownership and modes, for the reason under "File modes" in `CLAUDE.md`. `CARGO_BUILD_JOBS` (default 3) limits the build inside the image, and everything the script writes is under `target/`, which git ignores.
 
 The scripts have their own tests: `node --test "scripts/**/*.test.mjs"`.
 
