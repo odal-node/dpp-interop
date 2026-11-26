@@ -44,7 +44,7 @@ Security fixes go into the current `main`. An image is a record of a run and is 
 
 ## Credit
 
-Reporters are credited in release notes unless they prefer to stay anonymous. There is no bug bounty.
+Reporters are credited in the pull request that fixes the issue, unless they prefer to stay anonymous. There is no bug bounty.
 
 ## Security checks in CI
 

@@ -57,6 +57,14 @@ jobs:
             fi
           done
 
+      # The table in the README is generated from `results/`. A result added without the
+      # table regenerated is caught here, and `--write` is the fix.
+      - name: The README's results table matches results/
+        run: node scripts/status-table.mjs --check README.md
+
+      - name: Only public repositories are named
+        run: node scripts/public-names.mjs
+
   suite:
     name: dpp-vc gets the expected verdict on every row it implements
     runs-on: ubuntu-latest
