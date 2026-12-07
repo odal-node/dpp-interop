@@ -1,3 +1,4 @@
 # The suite is checked out here by a local run, and by the workflows.
 /target/
 node_modules/
+.idea/
