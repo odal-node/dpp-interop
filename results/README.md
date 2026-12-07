@@ -1,7 +1,5 @@
 # Results
 
-No results yet. The first run follows the dpp-core 0.25.0 release.
-
 Each result is a folder, one per project, version and suite:
 
 ```text
