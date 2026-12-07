@@ -1,0 +1,35 @@
+{
+  "project": "dpp-core",
+  "version": "0.26.0",
+  "source": {
+    "repository": "https://github.com/odal-node/dpp-core",
+    "commit": "0123456789abcdef0123456789abcdef01234567"
+  },
+  "image": {
+    "name": "ghcr.io/example/vc-jose-cose-suite",
+    "tag": "0.26.0",
+    "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "suite": {
+    "repository": "https://github.com/w3c/vc-jose-cose-test-suite",
+    "commit": "fedcba9876543210fedcba9876543210fedcba98"
+  },
+  "run": {
+    "url": "https://github.com/odal-node/dpp-interop/actions/runs/1234567890",
+    "date": "2026-01-02T03:04:05Z"
+  },
+  "rows": {
+    "ran": 5,
+    "passed": 5,
+    "failed": 0,
+    "skipped": 2
+  },
+  "disclosures": [
+    "Feature credential_example is declared false: its 2 rows were skipped."
+  ],
+  "attestation": {
+    "verified": true,
+    "output": "Loaded digest sha256:aaaa for oci://example\nThe following policy criteria will be enforced:\n"
+  },
+  "register": "https://github.com/odal-node/dpp-core/blob/v0.26.0/docs/architecture/STANDARDS.md"
+}

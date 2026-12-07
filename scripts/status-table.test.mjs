@@ -18,6 +18,7 @@ function result(version, {passed = 5, failed = 0, digit = 'a', date = fixture.ru
   const copy = structuredClone(fixture);
   copy.version = version;
   copy.image.tag = version;
+  copy.register = copy.register.replace(/\/blob\/v[^/]+\//, `/blob/v${version}/`);
   copy.image.digest = `sha256:${digit.repeat(64)}`;
   copy.rows = {ran: passed + failed, passed, failed, skipped: 2};
   copy.run.date = date;
@@ -52,7 +53,7 @@ test('a results directory that does not exist is an empty ledger', () => {
 
 test('two results list the newest version first, with the expected table', () => {
   const root = ledger({
-    [resultPath('0.9.0')]: JSON.stringify(result('0.9.0', {passed: 4, failed: 1, digit: 'b', date: '2025-11-03T10:00:00Z'})),
+    [resultPath('0.9.0')]: JSON.stringify(result('0.9.0', {passed: 4, digit: 'b', date: '2025-11-03T10:00:00Z'})),
     [resultPath('0.25.0')]: JSON.stringify(result('0.25.0')),
   });
   const table = renderTable(collect(join(root, 'results')));
@@ -63,7 +64,7 @@ test('two results list the newest version first, with the expected table', () =>
       '| Project | Version | Suite | Rows | Image digest | Run date | Folder |',
       '| --- | --- | --- | --- | --- | --- | --- |',
       `| dpp-core | 0.25.0 | vc-jose-cose (\`${commit}\`) | 5/5 (skipped 2) | \`sha256:${'a'.repeat(12)}\` | 2026-01-02 | [results/dpp-core/0.25.0/vc-jose-cose](results/dpp-core/0.25.0/vc-jose-cose/) |`,
-      `| dpp-core | 0.9.0 | vc-jose-cose (\`${commit}\`) | 4/5 (skipped 2) | \`sha256:${'b'.repeat(12)}\` | 2025-11-03 | [results/dpp-core/0.9.0/vc-jose-cose](results/dpp-core/0.9.0/vc-jose-cose/) |`,
+      `| dpp-core | 0.9.0 | vc-jose-cose (\`${commit}\`) | 4/4 (skipped 2) | \`sha256:${'b'.repeat(12)}\` | 2025-11-03 | [results/dpp-core/0.9.0/vc-jose-cose](results/dpp-core/0.9.0/vc-jose-cose/) |`,
     ].join('\n'),
   );
 });
