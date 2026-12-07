@@ -58,12 +58,12 @@ gh attestation verify oci://ghcr.io/odal-node/vc-jose-cose-suite@<digest> \
 
 `<digest>` is the `image.digest` of the release's `results/dpp-core/<version>/vc-jose-cose/result.json`. Verify the digest, not a tag: a tag on GHCR can be moved, and a digest names the bytes. `--repo` alone accepts an attestation that any workflow of this repository made. The three flags after it accept only one that the `Release` workflow made, from `main`, on a GitHub-hosted runner.
 
-The labels on the image name the dpp-core commit it was built from. See [`images/vc-jose-cose/README.md`](images/vc-jose-cose/README.md).
+The labels on the image name the dpp-core commit it was built from, and the commit of this repository whose recipe built it. See [`images/vc-jose-cose/README.md`](images/vc-jose-cose/README.md).
 
 ## How a result reaches this repository
 
 1. A maintainer runs the `Release` workflow by hand, with a dpp-core version. It refuses unless the tag `v<version>` is a commit on dpp-core's `main` whose `Cargo.toml` states that version.
-2. It builds the image from that commit and runs the suite. If dpp-core's checker accepts the run, the same image bytes are pushed and attested.
+2. It builds the image from that commit, in a job where no code of the suite runs, then runs the suite against that image in another job. If dpp-core's checker accepts the run, the image that was built is pushed and attested. The push waits for a maintainer's approval in the `release` environment, which deploys from `main` only. `latest` moves only after GitHub has accepted the attestation.
 3. It uploads the `result.json`, the suite's raw report and the output of the attestation check as one artifact, and opens an issue that lists what to do next.
 4. A person adds those files to `results/` in a pull request. The workflows hold no permission to write to the repository's contents.
 

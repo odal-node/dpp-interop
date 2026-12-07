@@ -1,8 +1,8 @@
 name: Run the W3C VC-JOSE-COSE suite against a dpp-core checkout
 description: >-
-  Builds the harness image from a dpp-core checkout, runs the W3C VC-JOSE-COSE test
-  suite against it at the commit that checkout pins, and holds the run to what dpp-core
-  declares with dpp-core's own strict checker.
+  Runs the W3C VC-JOSE-COSE test suite, at the commit a dpp-core checkout pins, against
+  a harness image built from that checkout, and holds the run to what dpp-core declares
+  with dpp-core's own strict checker.
 
 # One definition, used by pr.yml, release.yml and canary.yml, so that the three cannot
 # drift apart: a release is judged by exactly the procedure a pull request is.
@@ -14,18 +14,21 @@ description: >-
 # The calling job checks this repository out at the workspace root first (the scripts
 # are read from there) and dpp-core at `inputs.core-path`. This action checks out the
 # suite and nothing else, so it never needs more than `contents: read`.
+#
+# It does not build the image. `.github/actions/vc-jose-cose-build` does, before this
+# action installs or runs any code of the suite, and this action runs only the image
+# whose ID it is given.
 inputs:
   core-path:
     description: Path of the dpp-core checkout, relative to the workspace.
     required: true
   image-tag:
-    description: The local tag of the image this run builds and runs.
+    description: The local tag of the image this run runs.
     required: false
     default: vc-jose-cose-suite:local
-  image-version:
-    description: The value of the image's `org.opencontainers.image.version` label.
-    required: false
-    default: 0.0.0-unreleased
+  image-id:
+    description: The ID the image under `image-tag` must have, as the build output it.
+    required: true
   suite-path:
     description: Where the suite is checked out, relative to the workspace.
     required: false
@@ -34,9 +37,6 @@ outputs:
   report-path:
     description: Absolute path of the suite's JSON report.
     value: ${{ steps.report.outputs.path }}
-  image-id:
-    description: The ID of the image that was run.
-    value: ${{ steps.image.outputs.id }}
   suite-commit:
     description: The commit of the suite that was run.
     value: ${{ steps.pin.outputs.commit }}
@@ -47,6 +47,20 @@ outputs:
 runs:
   using: composite
   steps:
+    # First, before any code of the suite is fetched: the image under the tag is the
+    # one that was built, and not another put there under the same name.
+    - name: The image is the one that was built
+      shell: bash
+      env:
+        IMAGE_TAG: ${{ inputs.image-tag }}
+        IMAGE_ID: ${{ inputs.image-id }}
+      run: |
+        actual="$(docker image inspect "$IMAGE_TAG" --format '{{.Id}}')"
+        if [ "$actual" != "$IMAGE_ID" ]; then
+          echo "::error::${IMAGE_TAG} is ${actual}, and the image that was built is ${IMAGE_ID}"
+          exit 1
+        fi
+
     # dpp-core names the suite commit in one place, and a run that cannot read one
     # fails here, loudly, before anything is built.
     - name: Read the suite commit dpp-core pins
@@ -93,25 +107,6 @@ runs:
         SUITE_ROOT="$GITHUB_WORKSPACE/$SUITE_PATH" \
           node --test "$GITHUB_WORKSPACE/$CORE_PATH/.github/oracle/vc-jose-cose/check-run.test.mjs"
 
-    # The build context is the dpp-core checkout. The `.dockerignore` next to the
-    # Dockerfile is honoured by BuildKit although the Dockerfile is outside the
-    # context, so no copy of it is made (see images/vc-jose-cose/README.md).
-    - name: Build the image
-      id: image
-      shell: bash
-      env:
-        CORE_PATH: ${{ inputs.core-path }}
-        IMAGE_TAG: ${{ inputs.image-tag }}
-        IMAGE_VERSION: ${{ inputs.image-version }}
-      run: |
-        core_commit="$(git -C "$GITHUB_WORKSPACE/$CORE_PATH" rev-parse HEAD)"
-        docker build \
-          --file "$GITHUB_WORKSPACE/images/vc-jose-cose/Dockerfile" \
-          --build-arg "IMAGE_VERSION=${IMAGE_VERSION}" \
-          --build-arg "CORE_COMMIT=${core_commit}" \
-          --tag "$IMAGE_TAG" \
-          "$GITHUB_WORKSPACE/$CORE_PATH"
-        echo "id=$(docker image inspect "$IMAGE_TAG" --format '{{.Id}}')" >> "$GITHUB_OUTPUT"
 
     # The two files the suite has no other way to be given. `localConfig.cjs` is the
     # supported way to register an implementation with its
