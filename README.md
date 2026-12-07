@@ -49,8 +49,14 @@ The scripts have their own tests: `node --test "scripts/**/*.test.mjs"`.
 ## Verify an image
 
 ```bash
-gh attestation verify oci://ghcr.io/odal-node/vc-jose-cose-suite:<version> -R odal-node/dpp-interop
+gh attestation verify oci://ghcr.io/odal-node/vc-jose-cose-suite@<digest> \
+  --repo odal-node/dpp-interop \
+  --signer-workflow odal-node/dpp-interop/.github/workflows/release.yml \
+  --source-ref refs/heads/main \
+  --deny-self-hosted-runners
 ```
+
+`<digest>` is the `image.digest` of the release's `results/dpp-core/<version>/vc-jose-cose/result.json`. Verify the digest, not a tag: a tag on GHCR can be moved, and a digest names the bytes. `--repo` alone accepts an attestation that any workflow of this repository made. The three flags after it accept only one that the `Release` workflow made, from `main`, on a GitHub-hosted runner.
 
 The labels on the image name the dpp-core commit it was built from. See [`images/vc-jose-cose/README.md`](images/vc-jose-cose/README.md).
 
