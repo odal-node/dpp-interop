@@ -1,0 +1,33 @@
+[
+  {
+    "verificationResult": {
+      "statement": {
+        "predicateType": "https://slsa.dev/provenance/v1",
+        "subject": [
+          {
+            "name": "ghcr.io/odal-node/vc-jose-cose-suite",
+            "digest": {
+              "sha256": "d0e7f453fe00d21aaf6a5578e2029dd544f67b87e744d409211e089690cfc5f5"
+            }
+          }
+        ]
+      },
+      "signature": {
+        "certificate": {
+          "subjectAlternativeName": "https://github.com/odal-node/dpp-interop/.github/workflows/release.yml@refs/heads/main",
+          "sourceRepositoryURI": "https://github.com/odal-node/dpp-interop",
+          "sourceRepositoryDigest": "592dd0f6670b69b444741db94f51b504ed56491a",
+          "sourceRepositoryRef": "refs/heads/main",
+          "runInvocationURI": "https://github.com/odal-node/dpp-interop/actions/runs/47926789301/attempts/1",
+          "issuer": "https://token.actions.githubusercontent.com"
+        }
+      },
+      "verifiedTimestamps": [
+        {
+          "type": "Tlog",
+          "timestamp": "2026-12-07T22:50:22+01:00"
+        }
+      ]
+    }
+  }
+]
