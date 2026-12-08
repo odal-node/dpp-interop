@@ -39,7 +39,7 @@ The attestation says that this repository's `Release` workflow built the digest.
 
 ## Tags
 
-- A version tag is never overwritten. GHCR has no immutable tags, so the release workflow looks the tag up first and stops if it exists with a different image.
+- A version tag is never overwritten. GHCR has no immutable tags, so the release workflow looks the tag up first and stops if it exists with a different image. The weekly canary checks that each version tag still names the digest its result records, so a push from anywhere else is seen.
 - `latest` is the highest release whose suite run passed. It is retagged in the registry, without a rebuild, so it is the same digest and the same attestation.
 - A release run again for a version that is already published builds the image again and pushes nothing. It goes on only if the image under the tag has the layers and configuration of the one it built, and stops otherwise. The build is reproducible, so a run from the same dpp-core commit and an unchanged recipe gets through. 0.25.0 was built before the build was reproducible, so a new run for it stops at the push.
 - Builds of `main`, of a pull request and the weekly canary build the image to run the suite, and push nothing.

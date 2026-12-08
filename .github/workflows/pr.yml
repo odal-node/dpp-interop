@@ -65,6 +65,44 @@ jobs:
       - name: Only public repositories are named
         run: node scripts/public-names.mjs
 
+  # A result names its image by digest, and the registry is where a reader pulls it from.
+  # So a result that a pull request adds or edits is held to the registry here, and not
+  # only by the weekly canary: its version tag names the digest it records, and that
+  # digest carries the attestation the release workflow made from main. A change that
+  # touches no result passes without asking the registry anything.
+  registry:
+    name: A result added or edited here matches the registry
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read # read this repository, for its scripts and results
+      packages: read # read the image while the package is private
+      attestations: read # verify the image's attestation
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The commit being checked and its first parent: on a pull request, the merge
+          # commit and the base it merges into, so the diff is the pull request's change.
+          fetch-depth: 2
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+
+      - name: Each result added or edited matches the registry
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mapfile -t changed < <(git diff --name-only --diff-filter=AM HEAD^1 HEAD -- results | grep '/result\.json$' || true)
+          if [ "${#changed[@]}" -eq 0 ]; then
+            echo "No result is added or edited here, so there is nothing to hold to the registry"
+            exit 0
+          fi
+          echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          node scripts/registry-check.mjs "${changed[@]}"
+
   suite:
     name: dpp-vc gets the expected verdict on every row it implements
     runs-on: ubuntu-latest

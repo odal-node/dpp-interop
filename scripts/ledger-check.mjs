@@ -2,26 +2,34 @@
 //
 //   node scripts/ledger-check.mjs [--results results] [--findings findings.md]
 //
-// Three checks, over the image package, dpp-core's release tags and `results/`:
+// Five checks, over the image package, dpp-core's release tags and `results/`:
 //
 //   1. every published version tag of the image has a recorded result at
 //      `results/dpp-core/<version>/vc-jose-cose/result.json`, once the image is
 //      7 days old. A release is published first and recorded by a pull request, so
 //      a week is the allowance for that, and a missing result after it is drift;
 //   2. every dpp-core release tag from v0.25.0 on has an image;
-//   3. `gh attestation verify` accepts `:latest`.
+//   3. every recorded result's version tag still names the digest it records. GHCR has
+//      no immutable tags, so the release workflow refusing to push over a tag is the
+//      only thing that keeps one, and a push from anywhere else is seen here;
+//   4. `latest` names the same digest as the highest version tag;
+//   5. `gh attestation verify` accepts every version-tagged digest under the release
+//      policy (ATTESTATION_POLICY in `record-rules.mjs`), by digest, not by tag.
 //
 // While the image package does not exist, each check passes with a note, because
-// nothing has been published and nothing is owed. The command exits 1 when a check
-// fails, writes what failed to the findings file as Markdown, and exits 2 when it
-// could not ask (no network, no token), which is not the same as a check passing.
+// nothing has been published and nothing is owed, unless a result is recorded, which
+// then names an image that is not there. The command exits 1 when a check fails,
+// writes what failed to the findings file as Markdown, and exits 2 when it could not
+// ask (no network, no token), which is not the same as a check passing.
 
 import {spawnSync} from 'node:child_process';
-import {existsSync, readdirSync, writeFileSync} from 'node:fs';
-import {join, relative, sep} from 'node:path';
+import {readFileSync, writeFileSync} from 'node:fs';
+import {relative, sep} from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {IMAGE_NAME as IMAGE} from './record-rules.mjs';
+import {verifyAttestation} from './registry-check.mjs';
+import {findResults} from './validate-results.mjs';
 
-export const IMAGE = 'ghcr.io/odal-node/vc-jose-cose-suite';
 export const GRACE_DAYS = 7;
 export const FIRST_RELEASE = '0.25.0';
 const SEMVER = /^[0-9]+\.[0-9]+\.[0-9]+$/;
@@ -31,25 +39,39 @@ export const compareVersions = (a, b) => {
   return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
 };
 
-// `published` is `[{tags: [string], createdAt: ISO string}]`, one per package version.
-// `coreTags` are dpp-core's tag names. `resultPaths` are paths under `results/`, with
-// `/` separators. `latest` is `{ok, detail}`, the verification of `:latest`, or null
-// when it was not asked. Returns `{problems, notes}`.
-export function evaluate({packageExists, published, coreTags, resultPaths, now, latest}) {
+// `published` is `[{digest, tags: [string], createdAt: ISO string}]`, one per package
+// version. `coreTags` are dpp-core's tag names. `recorded` is `[{path, version, digest}]`,
+// one per result, with `path` under `results/` and `/` separators. `attestations` maps
+// each version-tagged digest to `{ok, detail}`, its verification, or is null when it was
+// not asked. Returns `{problems, notes}`.
+export function evaluate({packageExists, published, coreTags, recorded, now, attestations}) {
   const problems = [];
   const notes = [];
   if (!packageExists) {
-    notes.push('No image published yet: the package does not exist, so there is nothing to record, nothing owed for a release and nothing to verify.');
+    for (const {path, digest} of recorded) {
+      problems.push(`results/${path} records ${IMAGE}@${digest}, and the package does not exist.`);
+    }
+    if (recorded.length === 0) {
+      notes.push('No image published yet: the package does not exist, so there is nothing to record, nothing owed for a release and nothing to verify.');
+    }
     return {problems, notes};
   }
 
-  // 1. A result for each published version.
+  // Each version tag, with when it was published and the digest it names.
   const versions = new Map();
-  for (const {tags, createdAt} of published) {
-    for (const tag of tags ?? []) if (SEMVER.test(tag)) versions.set(tag, createdAt);
+  let latest;
+  for (const {digest, tags, createdAt} of published) {
+    for (const tag of tags ?? []) {
+      if (SEMVER.test(tag)) versions.set(tag, {createdAt, digest});
+      if (tag === 'latest') latest = digest;
+    }
   }
-  for (const [version, createdAt] of [...versions].sort(([a], [b]) => compareVersions(a, b))) {
-    if (resultPaths.has(`dpp-core/${version}/vc-jose-cose/result.json`)) continue;
+  const ascending = [...versions.keys()].sort(compareVersions);
+
+  // 1. A result for each published version.
+  for (const version of ascending) {
+    const {createdAt} = versions.get(version);
+    if (recorded.some(({path}) => path === `dpp-core/${version}/vc-jose-cose/result.json`)) continue;
     const ageDays = (now - new Date(createdAt)) / 86_400_000;
     if (ageDays > GRACE_DAYS) {
       problems.push(`Image ${version} was published ${createdAt} and has no result at results/dpp-core/${version}/vc-jose-cose/result.json after ${GRACE_DAYS} days.`);
@@ -64,11 +86,40 @@ export function evaluate({packageExists, published, coreTags, resultPaths, now, 
     if (!versions.has(tag)) problems.push(`dpp-core v${tag} is tagged and has no image ${IMAGE}:${tag}.`);
   }
 
-  // 3. The attestation of `:latest`.
-  if (latest === null) {
-    notes.push('The attestation of :latest was not checked.');
-  } else if (!latest.ok) {
-    problems.push(`gh attestation verify did not accept ${IMAGE}:latest: ${latest.detail}`);
+  // 3. Each recorded digest is still the one its version tag names.
+  for (const {path, version, digest} of recorded) {
+    const tagged = versions.get(version);
+    if (tagged === undefined) {
+      problems.push(`results/${path} records ${IMAGE}@${digest}, and the package has no tag ${version}.`);
+    } else if (tagged.digest !== digest) {
+      problems.push(`results/${path} records ${IMAGE}@${digest}, and ${IMAGE}:${version} is ${tagged.digest}.`);
+    }
+  }
+
+  // 4. `latest` is the highest version.
+  const highest = ascending.at(-1);
+  if (highest !== undefined) {
+    const expected = versions.get(highest).digest;
+    if (latest === undefined) {
+      problems.push(`No version of ${IMAGE} is tagged latest, and the highest release is ${highest} (${expected}).`);
+    } else if (latest !== expected) {
+      problems.push(`${IMAGE}:latest is ${latest}, and the highest release ${highest} is ${expected}.`);
+    }
+  }
+
+  // 5. The attestation of every version, by digest.
+  if (attestations === null) {
+    notes.push('The attestations were not checked.');
+  } else {
+    for (const version of ascending) {
+      const {digest} = versions.get(version);
+      const attested = attestations.get(digest);
+      if (attested === undefined) {
+        problems.push(`The attestation of ${IMAGE}:${version} (${digest}) was not checked.`);
+      } else if (!attested.ok) {
+        problems.push(`gh attestation verify did not accept ${IMAGE}@${digest} (${version}) under the release policy: ${attested.detail}`);
+      }
+    }
   }
   return {problems, notes};
 }
@@ -81,19 +132,21 @@ function run(command, args) {
   return result;
 }
 
-// The package's versions, or null when the package does not exist (HTTP 404).
+// The package's versions, or null when the package does not exist (HTTP 404). A
+// container version's name is the digest of its manifest.
 function publishedVersions() {
   const result = run('gh', [
     'api', '--paginate', '/orgs/odal-node/packages/container/vc-jose-cose-suite/versions',
-    '--jq', '.[] | [.created_at, (.metadata.container.tags | join(","))] | @tsv',
+    '--jq', '.[] | [.name, .created_at, (.metadata.container.tags | join(","))] | @tsv',
   ]);
   if (result.status !== 0) {
     if (/HTTP 404|Not Found/i.test(result.stderr)) return null;
     throw new Error(`could not list the package versions: ${result.stderr.trim()}`);
   }
   return result.stdout.split('\n').filter(Boolean).map((line) => {
-    const [createdAt, tags] = line.split('\t');
-    return {createdAt, tags: tags ? tags.split(',') : []};
+    const [digest, createdAt, tags] = line.split('\t');
+    if (!/^sha256:[0-9a-f]{64}$/.test(digest)) throw new Error(`a package version is named '${digest}', which is not a digest`);
+    return {digest, createdAt, tags: tags ? tags.split(',') : []};
   });
 }
 
@@ -103,23 +156,18 @@ function coreReleaseTags() {
   return result.stdout.split('\n').filter(Boolean).map((line) => line.split('\trefs/tags/')[1]);
 }
 
-function resultFiles(dir) {
-  if (!existsSync(dir)) return new Set();
-  const found = [];
-  const walk = (path) => {
-    for (const entry of readdirSync(path, {withFileTypes: true})) {
-      const full = join(path, entry.name);
-      if (entry.isDirectory()) walk(full);
-      else if (entry.name === 'result.json') found.push(relative(dir, full).split(sep).join('/'));
-    }
-  };
-  walk(dir);
-  return new Set(found);
+// Each result under `dir`, with the version and digest it records.
+function recordedResults(dir) {
+  return (findResults(dir) ?? []).map((file) => {
+    const result = JSON.parse(readFileSync(file, 'utf8'));
+    return {path: relative(dir, file).split(sep).join('/'), version: result.version, digest: result.image?.digest};
+  });
 }
 
-function verifyLatest() {
-  const result = run('gh', ['attestation', 'verify', `oci://${IMAGE}:latest`, '-R', 'odal-node/dpp-interop']);
-  return {ok: result.status === 0, detail: `${result.stdout}${result.stderr}`.trim().split('\n').slice(-5).join(' / ')};
+// The verification of each digest that carries a version tag, under the release policy.
+function attestationsOf(published) {
+  const digests = new Set(published.filter(({tags}) => tags.some((tag) => SEMVER.test(tag))).map(({digest}) => digest));
+  return new Map([...digests].map((digest) => [digest, verifyAttestation(`${IMAGE}@${digest}`)]));
 }
 
 function main() {
@@ -140,9 +188,9 @@ function main() {
       packageExists: published !== null,
       published: published ?? [],
       coreTags: published === null ? [] : coreReleaseTags(),
-      resultPaths: resultFiles(options.results),
+      recorded: recordedResults(options.results),
       now: new Date(),
-      latest: published === null ? null : verifyLatest(),
+      attestations: published === null ? null : attestationsOf(published),
     });
   } catch (error) {
     console.error(`ledger-check: ${error.message}`);

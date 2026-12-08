@@ -46,3 +46,16 @@ export const PREDATES = {
 };
 
 export const predates = (result, rule) => PREDATES[`${result.project}/${result.version}`]?.[rule] !== undefined;
+
+// The attestation a published image must carry: one that this repository's `Release`
+// workflow made, from `main`, on a GitHub-hosted runner, with SLSA build provenance as
+// its predicate. `--repo` alone would accept one that any workflow of this repository
+// made, from any branch. The release workflow's `verify` job and both READMEs give the
+// same flags, and a test holds them to this list.
+export const ATTESTATION_POLICY = [
+  ['--repo', 'odal-node/dpp-interop'],
+  ['--signer-workflow', 'odal-node/dpp-interop/.github/workflows/release.yml'],
+  ['--source-ref', 'refs/heads/main'],
+  ['--deny-self-hosted-runners'],
+  ['--predicate-type', 'https://slsa.dev/provenance/v1'],
+];
