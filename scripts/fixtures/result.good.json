@@ -1,13 +1,13 @@
 {
   "project": "dpp-core",
-  "version": "0.25.0",
+  "version": "0.26.0",
   "source": {
     "repository": "https://github.com/odal-node/dpp-core",
     "commit": "0123456789abcdef0123456789abcdef01234567"
   },
   "image": {
     "name": "ghcr.io/odal-node/vc-jose-cose-suite",
-    "tag": "0.25.0",
+    "tag": "0.26.0",
     "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
   },
   "suite": {
@@ -31,5 +31,5 @@
     "verified": true,
     "output": "Loaded digest sha256:aaaa for oci://example\nThe following policy criteria will be enforced:\n"
   },
-  "register": "https://github.com/odal-node/dpp-core/blob/main/docs/architecture/STANDARDS.md"
+  "register": "https://github.com/odal-node/dpp-core/blob/v0.26.0/docs/architecture/STANDARDS.md"
 }

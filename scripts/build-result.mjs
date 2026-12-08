@@ -17,20 +17,10 @@ import {readFileSync, writeFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {countRows, projectRepository, registerFor, SUITES} from './record-rules.mjs';
 import {checkResult, loadSchema} from './validate-results.mjs';
 
-// The register of each project, where its claims live and this repository makes none.
-const REGISTERS = {
-  'dpp-core': 'https://github.com/odal-node/dpp-core/blob/main/docs/architecture/STANDARDS.md',
-};
-const SUITE_REPOSITORY = 'https://github.com/w3c/vc-jose-cose-test-suite';
-
-// The rows of a mocha JSON report: `ran` is the rows that ran, passed or failed.
-export function countRows(report) {
-  const passed = (report.passes ?? []).length;
-  const failed = (report.failures ?? []).length;
-  return {ran: passed + failed, passed, failed, skipped: (report.pending ?? []).length};
-}
+export {countRows};
 
 // One statement for each feature the manifest declares false, and one for skipped rows
 // that no feature accounts for.
@@ -53,14 +43,14 @@ export function buildResult({project, version, sourceCommit, imageName, digest, 
   return {
     project,
     version,
-    source: {repository: `https://github.com/odal-node/${project}`, commit: sourceCommit},
+    source: {repository: projectRepository(project), commit: sourceCommit},
     image: {name: imageName, tag: version, digest},
-    suite: {repository: SUITE_REPOSITORY, commit: suiteCommit},
+    suite: {repository: SUITES['vc-jose-cose'], commit: suiteCommit},
     run: {url: runUrl, date: date.toISOString().replace(/\.\d+Z$/, 'Z')},
     rows,
     disclosures: disclosuresFor(manifest, rows.skipped),
     attestation: {verified, output: verifyOutput},
-    register: REGISTERS[project],
+    register: registerFor(project, version),
   };
 }
 

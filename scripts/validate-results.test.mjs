@@ -5,7 +5,7 @@ import {mkdirSync, mkdtempSync, readFileSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {checkResult, loadSchema} from './validate-results.mjs';
+import {checkBeside, checkResult, loadSchema} from './validate-results.mjs';
 import {validate} from './validate.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -40,7 +40,7 @@ const MUTATIONS = {
   'a digest without the algorithm': [(r) => (r.image.digest = r.image.digest.slice(7)), /\/image\/digest/],
   'a date that is not a date-time': [(r) => (r.run.date = '2026-01-02'), /\/run\/date/],
   'a date that is not a day': [(r) => (r.run.date = '2026-02-30T00:00:00Z'), /\/run\/date/],
-  'a negative row count': [(r) => (r.rows.failed = -1), /\/rows\/failed: -1 is below 0/],
+  'a negative row count': [(r) => (r.rows.skipped = -1), /\/rows\/skipped: -1 is below 0/],
   'a fractional row count': [(r) => (r.rows.passed = 1.5), /\/rows\/passed: expected integer/],
   'a verified flag that is a string': [(r) => (r.attestation.verified = 'yes'), /\/attestation\/verified: expected boolean/],
   'disclosures that are not strings': [(r) => (r.disclosures = [1]), /\/disclosures\/0: expected string/],
@@ -48,6 +48,15 @@ const MUTATIONS = {
   'a register that is not a register URL': [(r) => (r.register = 'dpp-core'), /\/register/],
   'ran that is not passed plus failed': [(r) => (r.rows.ran = 9), /ran is not passed plus failed/],
   'an image tag that is not the version': [(r) => (r.image.tag = '0.25.1'), /image\/tag/],
+  'an attestation that was not accepted': [(r) => (r.attestation.verified = false), /\/attestation\/verified: false is not one of \[true\]/],
+  'a row that failed': [(r) => Object.assign(r.rows, {failed: 1, ran: 6}), /\/rows\/failed: 1 is not one of \[0\]/],
+  'a run in which no row ran': [(r) => Object.assign(r.rows, {passed: 0, ran: 0}), /\/rows\/ran: 0 is below 1/],
+  "an image that is not this repository's": [(r) => (r.image.name = 'ghcr.io/example/vc-jose-cose-suite'), /\/image\/name: is ghcr\.io\/example/],
+  'a run of another repository': [(r) => (r.run.url = 'https://github.com/example/dpp-interop/actions/runs/1'), /\/run\/url: .* is not a run of this repository/],
+  "a source that is not the project's repository": [(r) => (r.source.repository = 'https://github.com/example/dpp-core'), /\/source\/repository: is https:\/\/github\.com\/example\/dpp-core/],
+  'a suite that is not run here': [(r) => (r.suite.repository = 'https://github.com/example/suite'), /\/suite\/repository: .* is not a suite run here/],
+  'a register under main': [(r) => (r.register = r.register.replace('/blob/v0.26.0/', '/blob/main/')), /\/register: .*blob\/main.* the register at the release's tag is .*blob\/v0\.26\.0/],
+  'an empty attestation output': [(r) => (r.attestation.output = ''), /\/attestation\/output: is empty/],
 };
 for (const [name, [mutate, message]] of Object.entries(MUTATIONS)) {
   test(`fails on ${name}`, () => {
@@ -92,17 +101,92 @@ test('an empty or absent ledger passes', () => {
   assert.equal(run(join(root, 'nothing-here')).status, 1, 'a named path that does not exist fails');
 });
 
+// A report that counts the good fixture's rows: 5 that passed and 2 that were skipped.
+const reportOf = ({passed, failed, skipped}) => ({
+  passes: Array.from({length: passed}, (_, i) => ({title: `p${i}`})),
+  failures: Array.from({length: failed}, (_, i) => ({title: `f${i}`})),
+  pending: Array.from({length: skipped}, (_, i) => ({title: `s${i}`})),
+});
+
+// A result in the ledger at `folder`, with the report and verify.txt that agree with it.
+const recorded = (folder, result = good()) => ({
+  [`${folder}/result.json`]: JSON.stringify(result),
+  [`${folder}/report.json`]: JSON.stringify(reportOf(result.rows)),
+  [`${folder}/verify.txt`]: result.attestation.output,
+});
+
 test('a result under its own release folder passes, and under another one fails', () => {
-  const text = readFileSync(fixture('result.good.json'), 'utf8');
   const root = ledger({
-    'results/dpp-core/0.25.0/vc-jose-cose/result.json': text,
-    'results/dpp-core/0.26.0/vc-jose-cose/result.json': text,
+    ...recorded('results/dpp-core/0.26.0/vc-jose-cose'),
+    ...recorded('results/dpp-core/0.27.0/vc-jose-cose'),
   });
-  const own = run(join(root, 'results/dpp-core/0.25.0'));
+  const own = run(join(root, 'results/dpp-core/0.26.0'));
   assert.equal(own.status, 0, own.stderr);
-  const other = run(join(root, 'results/dpp-core/0.26.0'));
+  const other = run(join(root, 'results/dpp-core/0.27.0'));
   assert.equal(other.status, 1);
-  assert.match(other.stderr, /\/version: is 0\.25\.0, and the file is under 0\.26\.0/);
+  assert.match(other.stderr, /\/version: is 0\.26\.0, and the file is under 0\.27\.0/);
+});
+
+test('a result under a folder that is not a suite run here fails', () => {
+  const root = ledger(recorded('results/dpp-core/0.26.0/another-suite'));
+  const result = run(join(root, 'results'));
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /under another-suite, which is not a suite run here/);
+});
+
+test('in the ledger, the report and verify.txt must be beside a result', () => {
+  const folder = 'results/dpp-core/0.26.0/vc-jose-cose';
+  for (const missing of ['report.json', 'verify.txt']) {
+    const files = recorded(folder);
+    delete files[`${folder}/${missing}`];
+    const result = run(join(ledger(files), 'results'));
+    assert.equal(result.status, 1, `a result without ${missing} must fail`);
+    assert.match(result.stderr, new RegExp(`${missing.replace('.', '\\.')}: is not beside it`));
+  }
+});
+
+test('the rows are the ones the report beside the result counts', () => {
+  const result = good();
+  assert.deepEqual(checkBeside(result, {report: reportOf(result.rows), verify: result.attestation.output}, true), []);
+  const problems = checkBeside(result, {report: reportOf({passed: 6, failed: 0, skipped: 1}), verify: result.attestation.output}, true);
+  assert.match(problems.join('\n'), /\/rows\/passed: is 5, and report\.json beside it counts 6/);
+  assert.match(problems.join('\n'), /\/rows\/skipped: is 2, and report\.json beside it counts 1/);
+});
+
+test('the attestation output is verify.txt beside the result, byte for byte', () => {
+  const result = good();
+  const problems = checkBeside(result, {report: reportOf(result.rows), verify: `${result.attestation.output}\n`}, true);
+  assert.match(problems.join('\n'), /\/attestation\/output: is not verify\.txt beside it/);
+});
+
+test('outside the ledger, a file beside a result is checked when it is there', () => {
+  const result = good();
+  assert.deepEqual(checkBeside(result, {report: undefined, verify: undefined}, false), []);
+  const root = ledger({
+    'out/result.json': JSON.stringify(result),
+    'out/report.json': JSON.stringify(reportOf({passed: 4, failed: 0, skipped: 2})),
+  });
+  const checked = run(join(root, 'out/result.json'));
+  assert.equal(checked.status, 1);
+  assert.match(checked.stderr, /\/rows\/passed: is 5, and report\.json beside it counts 4/);
+});
+
+// 0.25.0 was recorded before the register was pinned to the tag and before the
+// attestation output was kept. It is not edited, and it is the only result excused.
+test('the result recorded before the two rules is excused from them, and no other', () => {
+  const before = good();
+  Object.assign(before, {version: '0.25.0'});
+  before.image.tag = '0.25.0';
+  before.register = 'https://github.com/odal-node/dpp-core/blob/main/docs/architecture/STANDARDS.md';
+  before.attestation.output = '';
+  assert.deepEqual(checkResult(schema, before), []);
+
+  const after = structuredClone(before);
+  after.version = '0.25.1';
+  after.image.tag = '0.25.1';
+  const problems = checkResult(schema, after).join('\n');
+  assert.match(problems, /\/register:/);
+  assert.match(problems, /\/attestation\/output: is empty/);
 });
 
 test('a file that is not JSON fails', () => {
