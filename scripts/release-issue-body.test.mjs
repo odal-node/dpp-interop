@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {ATTESTATION_POLICY} from './record-rules.mjs';
-import {releaseIssueBody} from './release-issue-body.mjs';
+import {releaseIssueBody, verifyFileCommand} from './release-issue-body.mjs';
 
 const DIGEST = `sha256:${'d'.repeat(64)}`;
 
@@ -28,4 +28,20 @@ test('the verify command checks the pushed digest under the release policy', () 
   }
   assert.ok(!command.includes('-R'), 'the command uses the short --repo form');
   assert.ok(!body.includes('vc-jose-cose-suite:0.26.0'), 'the command verifies a tag');
+});
+
+test('a DID release asks for the documents to be recorded and verified by file, under the policy', () => {
+  const body = releaseIssueBody({suite: 'did', project: 'dpp-core', version: '0.26.0', digest: DIGEST, runUrl: 'u', artifact: 'result-dpp-core-0.26.0-did'});
+  assert.match(body, /results\/dpp-core\/0\.26\.0\/did\//);
+  assert.match(body, /attested them as `sha256:d{64}`/);
+  assert.ok(!body.includes('oci://'), 'documents are verified by file, not as an image');
+  assert.ok(!body.includes('GHCR'), 'a DID release publishes no package');
+  const command = body.match(/`(gh attestation verify [^`]*)`/)[1];
+  assert.equal(command, verifyFileCommand('implementation.json'));
+  for (const [flag, value] of ATTESTATION_POLICY) {
+    const words = command.split(' ');
+    const at = words.indexOf(flag);
+    assert.ok(at > 0, `the command lacks ${flag}`);
+    if (value !== undefined) assert.equal(words[at + 1], value);
+  }
 });

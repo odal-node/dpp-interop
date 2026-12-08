@@ -1,0 +1,48 @@
+name: Produce the DID documents a dpp-core checkout builds
+description: >-
+  Produces, from a dpp-core checkout, the DID documents dpp-vc's own builder makes, in
+  the input format the W3C DID test suite reads, and gives the sha256 of that file.
+
+# One definition, used by pr.yml, release.yml and canary.yml, so that the three cannot
+# drift apart: a release's documents are produced exactly as a pull request's are.
+#
+# What produces them stays in dpp-core and is read from the checkout at the commit being
+# built: `dpp-vc`'s `did_suite_input` test, which writes `target/did-oracle/implementation.json`
+# when `EMIT_DID_SUITE_INPUT` is set. Nothing of it is copied here. No code of the suite is
+# fetched or run by this action: `.github/actions/did-run` does that, after it.
+#
+# The documents carry keys generated for the run, so two runs produce different bytes.
+# What is attested is the bytes this run produced, and a rerun reproduces the verdict.
+inputs:
+  core-path:
+    description: Path of the dpp-core checkout, relative to the workspace.
+    required: true
+outputs:
+  documents-path:
+    description: Absolute path of the documents file, `implementation.json`.
+    value: ${{ steps.produce.outputs.path }}
+  sha256:
+    description: The sha256 of the documents file's bytes, in hex.
+    value: ${{ steps.produce.outputs.sha256 }}
+
+runs:
+  using: composite
+  steps:
+    # No toolchain action: dpp-core's `rust-toolchain.toml` pins the channel, and rustup,
+    # already on the runner, selects it when cargo is invoked in the checkout.
+    - name: Produce the DID documents
+      id: produce
+      shell: bash
+      env:
+        CORE_PATH: ${{ inputs.core-path }}
+      run: |
+        set -euo pipefail
+        cd "$GITHUB_WORKSPACE/$CORE_PATH"
+        EMIT_DID_SUITE_INPUT=1 cargo test --locked -p dpp-vc --test did_suite_input
+        path="$PWD/target/did-oracle/implementation.json"
+        if [ ! -s "$path" ]; then
+          echo "::error::dpp-core's did_suite_input test wrote no documents at ${path}"
+          exit 1
+        fi
+        echo "path=${path}" >> "$GITHUB_OUTPUT"
+        echo "sha256=$(sha256sum "$path" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
