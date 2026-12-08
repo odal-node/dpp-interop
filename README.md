@@ -22,7 +22,19 @@ A result is a `result.json` that follows [`schemas/result.schema.json`](schemas/
 
 ## Where claims live
 
-Today, a claim lives only in the standards register of the project that makes it. For dpp-core that is the "Conformance claimed" column of [`docs/architecture/STANDARDS.md`](https://github.com/odal-node/dpp-core/blob/main/docs/architecture/STANDARDS.md). This repository makes no claim yet, and how claims will be stated here is not decided. Each result points at the register of its project and restates nothing from it.
+A claim lives in one place: beside its evidence.
+
+- **A project's standards register** holds every claim whose evidence is in that project's own repository. That evidence is a specification's test vectors, an independent suite, or an independent implementation used as an oracle, run by the project's own CI. For dpp-core the register is the "Conformance claimed" column of [`docs/architecture/STANDARDS.md`](https://github.com/odal-node/dpp-core/blob/main/docs/architecture/STANDARDS.md). dpp-engine keeps [its own](https://github.com/odal-node/dpp-engine/blob/main/docs/architecture/STANDARDS.md).
+- **This repository** holds only claims whose sole evidence is a run here against a released artifact: one image, or one released node, at one version, whose attestation was verified. None is made yet.
+
+A specification has one home for each subject. If a project's register claims a specification for its source, this repository records results for that specification and claims nothing. Nothing here restates a register: each result links to its project's register and repeats nothing from it. dpp-core's register does not point here, because dpp-core names none of the projects that use it.
+
+A claim here names what dpp-core's register asks of a claim: the conformance class the specification defines, the scope, the known deviations, that the claim is self-declared, and evidence that is not circular. It also names:
+
+- **the artifact:** its name, version and digest. The claim holds for that release only, never for `latest`;
+- **the evidence:** a folder under `results/` for that same version, whose run passed and whose attestation was verified. A row in a suite owner's public report is never evidence, because the implementation reports it about itself.
+
+The first claim brings `CLAIMS.md`, which lists every claim, and a script that holds each row to these rules in pull-request CI and in the weekly canary.
 
 ## What this repository does not say
 
@@ -33,7 +45,7 @@ Today, a claim lives only in the standards register of the project that makes it
 
 Allowed: "passed every row of the W3C VC-JOSE-COSE test suite at commit X for the features it implements". Not allowed: "conformant", "certified", "compliant", "W3C-approved".
 
-When this repository states a claim, the claim will name its conformance class, its scope, its known deviations, that it is self-declared, and its non-circular evidence, the same rule dpp-core's register applies.
+A claim, once one is made, follows [Where claims live](#where-claims-live). It names its conformance class in the specification's own terms, and is never worded as certified, compliant or approved.
 
 ## Reproduce a run
 
