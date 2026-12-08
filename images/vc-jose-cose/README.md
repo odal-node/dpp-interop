@@ -19,6 +19,7 @@ docker image inspect ghcr.io/odal-node/vc-jose-cose-suite:<version> \
 | `io.odal-node.dpp-core.commit` | The dpp-core commit the harness was built from |
 | `org.opencontainers.image.version` | The release version, without the `v` |
 | `org.opencontainers.image.source` | This repository |
+| `org.opencontainers.image.revision` | The last commit of this repository that changed the recipe that built the image: the `Dockerfile`, its `.dockerignore` and `scripts/build-image.sh`. A local build from a recipe that differs from that commit has `-modified` after it |
 | `org.opencontainers.image.licenses` | `Apache-2.0` |
 | `org.opencontainers.image.title`, `org.opencontainers.image.description` | What the image is |
 
@@ -34,17 +35,18 @@ gh attestation verify oci://ghcr.io/odal-node/vc-jose-cose-suite@<digest> \
 
 `<digest>` is the one the release's `result.json` under `results/` records. A tag can be moved on GHCR, and a digest cannot. The flags after `--repo` accept only an attestation that the `Release` workflow made, from `main`, on a GitHub-hosted runner.
 
-The attestation says that this repository's `Release` workflow built the digest. The image it covers is the one the suite was run against: the workflow saves the tested image, loads it in the job that pushes, and checks that the pushed image has the same layers and configuration.
+The attestation says that this repository's `Release` workflow built the digest. The image it covers is the one the suite was run against. The workflow builds the image in a job where no code of the suite runs, runs the suite against it in a second job, and pushes it from a third. The second and third load it and check its ID against the one the first built, and the pushed image is pulled back and compared by layers and configuration.
 
 ## Tags
 
 - A version tag is never overwritten. GHCR has no immutable tags, so the release workflow looks the tag up first and stops if it exists with a different image.
 - `latest` is the highest release whose suite run passed. It is retagged in the registry, without a rebuild, so it is the same digest and the same attestation.
+- A release run again for a version that is already published builds the image again and pushes nothing. It goes on only if the image under the tag has the layers and configuration of the one it built, and stops otherwise. The build is reproducible, so a run from the same dpp-core commit and an unchanged recipe gets through. 0.25.0 was built before the build was reproducible, so a new run for it stops at the push.
 - Builds of `main`, of a pull request and the weekly canary build the image to run the suite, and push nothing.
 
 ## Build and run it locally
 
-See the "Reproduce a run" section of the [README](../../README.md). The build context is a dpp-core checkout, not this repository. The paths the Dockerfile copies are dpp-core's.
+`bash scripts/build-image.sh <dpp-core checkout> <version> <tag>` is the build the workflows run, and it sets every build argument from the two checkouts. See also the "Reproduce a run" section of the [README](../../README.md). The build context is a dpp-core checkout, not this repository. The paths the Dockerfile copies are dpp-core's.
 
 `Dockerfile.dockerignore` sits next to the Dockerfile and lets only four dpp-core paths into the context. BuildKit reads it there although the Dockerfile is outside the context. This was checked with Docker 26.1 and buildx 0.13: with the file present, a context holding three files sent one, and with it absent, all three. No copy to the context root is needed.
 

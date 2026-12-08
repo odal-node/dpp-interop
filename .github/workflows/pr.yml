@@ -73,6 +73,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Full history: the image's revision label is the last commit that changed the
+          # recipe, and scripts/build-image.sh refuses a shallow checkout.
+          fetch-depth: 0
 
       # Public, so no token is needed, and none is kept. Its `main`, because a pull
       # request here is about the recipe and the recipe is used on what dpp-core has.
@@ -92,11 +95,19 @@ jobs:
       - name: The image recipe builds with dpp-core's toolchain
         run: node scripts/toolchain-guard.mjs core
 
+      # Built before any code of the suite is installed or run.
+      - name: Build the image
+        id: build
+        uses: ./.github/actions/vc-jose-cose-build # zizmor: ignore[self-repository] the `$/` form is newer than the actionlint and zizmor versions pinned in lint.yml
+        with:
+          core-path: core
+
       - name: Run the suite
         id: run
         uses: ./.github/actions/vc-jose-cose-run # zizmor: ignore[self-repository] the `$/` form is newer than the actionlint and zizmor versions pinned in lint.yml
         with:
           core-path: core
+          image-id: ${{ steps.build.outputs.image-id }}
 
       # The negative control. A report in which one row that passed has failed must be
       # refused by dpp-core's checker. A checker that exits 0 here would let any run

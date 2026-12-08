@@ -31,13 +31,9 @@ node scripts/toolchain-guard.mjs "$core"
 core_commit="$(git -C "$core" rev-parse HEAD)"
 echo "reproduce: dpp-core at $core_commit"
 
-docker build \
-  --file images/vc-jose-cose/Dockerfile \
-  --build-arg IMAGE_VERSION="$version" \
-  --build-arg CORE_COMMIT="$core_commit" \
-  --build-arg CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-3}" \
-  --tag vc-jose-cose-suite:local \
-  "$core"
+# The workflows' own build command, with the build arguments it derives.
+CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-3}" \
+  bash scripts/build-image.sh "$core" "$version" vc-jose-cose-suite:local > /dev/null
 
 suite=target/vc-jose-cose-test-suite
 suite_commit="$(node scripts/suite-commit.mjs "$core")"

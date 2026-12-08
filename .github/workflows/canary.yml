@@ -40,6 +40,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Full history: the image's revision label is the last commit that changed the
+          # recipe, and scripts/build-image.sh refuses a shallow checkout.
+          fetch-depth: 0
 
       - name: Check out dpp-core
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -56,10 +59,18 @@ jobs:
       - name: The image recipe builds with dpp-core's toolchain
         run: node scripts/toolchain-guard.mjs core
 
+      # Built before any code of the suite is installed or run.
+      - name: Build the image
+        id: build
+        uses: ./.github/actions/vc-jose-cose-build # zizmor: ignore[self-repository] the `$/` form is newer than the actionlint and zizmor versions pinned in lint.yml
+        with:
+          core-path: core
+
       - name: Run the suite
         uses: ./.github/actions/vc-jose-cose-run # zizmor: ignore[self-repository] the `$/` form is newer than the actionlint and zizmor versions pinned in lint.yml
         with:
           core-path: core
+          image-id: ${{ steps.build.outputs.image-id }}
 
   ledger:
     name: The published images, the release tags and results/ agree
