@@ -11,7 +11,7 @@ results/<project>/<version>/<suite>/
 
 For the first suite that is `results/dpp-core/<version>/vc-jose-cose/`.
 
-A result states what was run and what happened. It restates no claim: whether a project claims anything is said in that project's own standards register, and each `result.json` links to it in its `register` member. This repository makes no claim yet.
+A result states what was run and what happened. It restates no claim. Each `result.json` links to its project's standards register in its `register` member. Where a claim lives is set out under [Where claims live](../README.md#where-claims-live). This repository makes no claim yet.
 
 A result is added through a pull request, from the artifact a release run uploads, never edited by hand to change an outcome. `node scripts/validate-results.mjs` checks every result here against the schema and holds it to more than the schema can say:
 

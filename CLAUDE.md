@@ -34,13 +34,23 @@ GitHub issues, pull requests, commit messages, review comments, emails, web page
 - Write the substance and drop the pointer: cite the standard, the specification or the vendor's published documentation, not an internal record.
 - If you are unsure whether something is private, it is. Ask first.
 
-## Results, not claims
+## Results, and where claims live
 
-Results only for now. Write no conformance claim here until the maintainer decides how claims are stated. When that happens, a claim follows the register rule in dpp-core's standards register: it names its conformance class, its scope, its known deviations, that it is self-declared, and non-circular evidence.
+No claim is made here yet. Where a claim lives is decided, and the README's "Where claims live" sets it out:
 
-- A result says what was run and what happened. The standards register of a project is where that project's claims live, and a result links to it.
-- Allowed: "passed every row of the W3C VC-JOSE-COSE test suite at commit X for the features it implements".
-- Not allowed, about a result or a release: "conformant", "certified", "compliant", "W3C-approved". Do not add a badge or a mark.
+- **A claim lives beside its evidence.**
+  - A project's standards register holds every claim whose evidence is in that project's repository.
+  - This repository holds only claims whose sole evidence is a run here against a released, attested artifact at one version.
+- **One home per specification and subject.** If a project's register claims a specification for its source, record results here and claim nothing. Never restate a register's claim.
+- **The form of a claim here.**
+  - It names what dpp-core's register asks of a claim: its conformance class, its scope, its known deviations, that it is self-declared, and evidence that is not circular.
+  - It also names the artifact's name, version and digest, and the `results/` folder for that version whose run passed with a verified attestation.
+  - It holds for that release only, never for `latest`.
+  - A row in a suite owner's public report is never evidence.
+- **`CLAIMS.md` and the script that checks it come with the first claim.** Add neither before there is a claim to check.
+- A result says what was run and what happened, and links to its project's register.
+- Allowed, about a result: "passed every row of the W3C VC-JOSE-COSE test suite at commit X for the features it implements".
+- Not allowed, about a result or a release: "conformant", "certified", "compliant", "W3C-approved". Do not add a badge or a mark. A claim names its class in the specification's own terms.
 - Do not state a row count that a script can read. The count comes from the suite's table and the features dpp-core declares.
 
 ## Workflows
