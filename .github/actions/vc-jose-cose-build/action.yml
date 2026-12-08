@@ -1,0 +1,42 @@
+name: Build the harness image from a dpp-core checkout
+description: >-
+  Builds the image that the W3C VC-JOSE-COSE test suite runs, from a dpp-core checkout,
+  with scripts/build-image.sh, and outputs its ID.
+
+# The one build of the image, used by release.yml, pr.yml and canary.yml. Each runs it
+# before any code of the suite is installed or run: in the release, in a job of its
+# own, so that the image that is published is built where no code of the suite has
+# ever run.
+#
+# The calling job checks this repository out at the workspace root and dpp-core at
+# `inputs.core-path`.
+inputs:
+  core-path:
+    description: Path of the dpp-core checkout, relative to the workspace.
+    required: true
+  image-tag:
+    description: The local tag the image is built under.
+    required: false
+    default: vc-jose-cose-suite:local
+  image-version:
+    description: The value of the image's `org.opencontainers.image.version` label.
+    required: false
+    default: 0.0.0-unreleased
+outputs:
+  image-id:
+    description: The ID of the image that was built.
+    value: ${{ steps.build.outputs.id }}
+
+runs:
+  using: composite
+  steps:
+    - name: Build the image
+      id: build
+      shell: bash
+      env:
+        CORE_PATH: ${{ inputs.core-path }}
+        IMAGE_TAG: ${{ inputs.image-tag }}
+        IMAGE_VERSION: ${{ inputs.image-version }}
+      run: |
+        id="$(bash "$GITHUB_WORKSPACE/scripts/build-image.sh" "$GITHUB_WORKSPACE/$CORE_PATH" "$IMAGE_VERSION" "$IMAGE_TAG")"
+        echo "id=${id}" >> "$GITHUB_OUTPUT"

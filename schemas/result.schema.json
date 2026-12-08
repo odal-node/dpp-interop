@@ -61,9 +61,9 @@
       "additionalProperties": false,
       "required": ["ran", "passed", "failed", "skipped"],
       "properties": {
-        "ran": {"type": "integer", "minimum": 0},
+        "ran": {"description": "At least 1: a run in which no row ran is not recorded.", "type": "integer", "minimum": 1},
         "passed": {"type": "integer", "minimum": 0},
-        "failed": {"type": "integer", "minimum": 0},
+        "failed": {"description": "0: the release workflow publishes, and so records, only a run in which no row failed.", "type": "integer", "enum": [0]},
         "skipped": {"type": "integer", "minimum": 0}
       }
     },
@@ -77,12 +77,12 @@
       "additionalProperties": false,
       "required": ["verified", "output"],
       "properties": {
-        "verified": {"description": "Whether `gh attestation verify` accepted the image digest.", "type": "boolean"},
-        "output": {"description": "What it printed.", "type": "string"}
+        "verified": {"description": "Whether `gh attestation verify` accepted the image digest. Always true: the release workflow records only a digest whose attestation was accepted.", "type": "boolean", "enum": [true]},
+        "output": {"description": "What it accepted for the image digest, as scripts/attestation-summary.mjs writes it from the JSON form. Empty in the dpp-core 0.25.0 result, whose run captured the text form, which `gh` prints only to a terminal.", "type": "string"}
       }
     },
     "register": {
-      "description": "The project's standards register, where any claim is made. This record makes none.",
+      "description": "The project's standards register, where any claim is made, as it stood at the release: under the release's tag, not under main. This record makes none.",
       "type": "string",
       "pattern": "^https://github\\.com/odal-node/[A-Za-z0-9._-]+/blob/[^\\s]+$"
     }

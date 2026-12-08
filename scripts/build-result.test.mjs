@@ -50,7 +50,8 @@ test('the result it builds satisfies the schema, with the run date from the repo
   assert.equal(result.run.date, '2026-11-25T20:01:02Z');
   assert.equal(result.image.tag, '0.25.0');
   assert.equal(result.source.repository, 'https://github.com/odal-node/dpp-core');
-  assert.match(result.register, /STANDARDS\.md$/);
+  // The register as it stood at the release, under its tag, and not under main.
+  assert.equal(result.register, 'https://github.com/odal-node/dpp-core/blob/v0.25.0/docs/architecture/STANDARDS.md');
 });
 
 test('a report with no start time cannot be recorded', () => {

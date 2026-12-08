@@ -8,6 +8,13 @@
 // person's checklist.
 
 import {pathToFileURL} from 'node:url';
+import {ATTESTATION_POLICY, IMAGE_NAME} from './record-rules.mjs';
+
+// The command a person runs to check the attestation: by the digest that was pushed,
+// since a tag on GHCR can be moved, and under the release policy, since `--repo` alone
+// accepts an attestation that any workflow of this repository made, from any branch.
+export const verifyCommand = (digest) =>
+  ['gh attestation verify', `oci://${IMAGE_NAME}@${digest}`, ...ATTESTATION_POLICY.flat()].join(' ');
 
 export function releaseIssueBody({project, version, digest, runUrl, artifact}) {
   return `The release run for ${project} ${version} pushed \`${digest}\`.
@@ -16,7 +23,7 @@ Run: ${runUrl}
 Artifact: \`${artifact}\` (the result, the suite's raw report and the attestation check)
 
 - [ ] Add the artifact's files through a pull request, to \`results/${project}/${version}/vc-jose-cose/\`.
-- [ ] Verify the attestation: \`gh attestation verify oci://ghcr.io/odal-node/vc-jose-cose-suite:${version} -R odal-node/dpp-interop\`.
+- [ ] Verify the attestation: \`${verifyCommand(digest)}\`.
 - [ ] On the first publish only: make the GHCR package public in its package settings.
 - [ ] If the features the harness implements changed, update \`submissions/\`.
 `;

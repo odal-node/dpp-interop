@@ -7,17 +7,21 @@
 # result reaches `results/` through a pull request somebody reviews.
 #
 # The Dockerfile's builder image is one pinned Rust version. A release whose
-# `rust-toolchain.toml` pins another is refused by the toolchain guard, and is run
-# from the commit of this repository whose Dockerfile pins that version instead
-# (the "Use workflow from" selector of the manual run).
+# `rust-toolchain.toml` pins another is refused by the toolchain guard: the Dockerfile
+# on main moves to that version first. `publish` runs in the `release` environment,
+# which deploys from main alone and waits for a maintainer to approve it, so an image
+# is never published from another branch, and the attestation check in `verify`
+# accepts only one made from main.
 #
-# Five jobs, and each holds only what it needs:
-#   check    reads, builds and runs the suite. It runs the suite's npm packages and
-#            holds no write permission at all;
-#   publish  pushes the image `check` tested and attests it. It runs no npm and no
-#            suite code;
+# Six jobs, and each holds only what it needs:
+#   build    reads the release and builds the image. No code of the suite is
+#            installed or run in it, and it holds no write permission;
+#   check    runs the suite against the image `build` made. It runs the suite's npm
+#            packages and holds no write permission at all;
+#   publish  pushes the image `build` made, once `check` has passed it, and attests
+#            it. It runs no npm and no suite code;
 #   verify   asks GitHub whether the attestation holds, with read access only;
-#   latest   moves the `latest` tag;
+#   latest   moves the `latest` tag, once `verify` has accepted the attestation;
 #   record   writes the result and opens the issue, and holds `issues: write` alone.
 name: Release
 
@@ -50,18 +54,20 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  check:
-    name: The release is built, and the suite holds its verdicts
+  build:
+    name: The release is built where no code of the suite runs
     runs-on: ubuntu-latest
     timeout-minutes: 45
     outputs:
       core-commit: ${{ steps.tag.outputs.commit }}
-      image-id: ${{ steps.run.outputs.image-id }}
-      suite-commit: ${{ steps.run.outputs.suite-commit }}
+      image-id: ${{ steps.build.outputs.image-id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Full history: the image's revision label is the last commit that changed the
+          # recipe, and scripts/build-image.sh refuses a shallow checkout.
+          fetch-depth: 0
 
       # Full history: the check asks whether the tagged commit is on main, and a
       # shallow checkout holds no main to ask. Public, so no token, and none is kept.
@@ -93,15 +99,72 @@ jobs:
       - name: The image recipe builds with the release's toolchain
         run: node scripts/toolchain-guard.mjs core
 
+      - name: Build the image
+        id: build
+        uses: ./.github/actions/vc-jose-cose-build # zizmor: ignore[self-repository] the `$/` form is newer than the actionlint and zizmor versions pinned in lint.yml
+        with:
+          core-path: core
+          image-tag: ${{ env.TESTED_TAG }}
+          image-version: ${{ inputs.version }}
+
+      # How the image reaches `check` and `publish`: saved here and loaded there. Each
+      # of them checks the loaded image's ID against the one this job built, so the job
+      # that runs the suite's code can neither change what is published nor make
+      # `publish` take another image.
+      - name: Save the built image
+        run: docker save --output "$RUNNER_TEMP/image.tar" "$TESTED_TAG"
+
+      - name: Keep the built image
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: built-image
+          path: ${{ runner.temp }}/image.tar
+          if-no-files-found: error
+          retention-days: 7
+
+  check:
+    name: The suite holds its verdicts against the built image
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      suite-commit: ${{ steps.run.outputs.suite-commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The commit `build` checked and built. Public, so no token, and none is kept.
+      - name: Check out dpp-core
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: odal-node/dpp-core
+          ref: ${{ needs.build.outputs.core-commit }}
+          path: core
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: built-image
+          path: ${{ runner.temp }}/built
+
+      - name: Load the built image
+        run: docker load --input "$RUNNER_TEMP/built/image.tar"
+
       # How many rows there are is not said here. dpp-core's checker reads it from the
-      # suite's own table and the features dpp-core declares.
+      # suite's own table and the features dpp-core declares. The action refuses to run
+      # unless the loaded image has the ID `build` gave.
       - name: Run the suite
         id: run
         uses: ./.github/actions/vc-jose-cose-run # zizmor: ignore[self-repository] the `$/` form is newer than the actionlint and zizmor versions pinned in lint.yml
         with:
           core-path: core
           image-tag: ${{ env.TESTED_TAG }}
-          image-version: ${{ inputs.version }}
+          image-id: ${{ needs.build.outputs.image-id }}
 
       # The report and the manifest it was judged against, for the record job.
       - name: Keep the report
@@ -114,29 +177,14 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      # How the tested image reaches `publish`. Saved here and loaded there, rather
-      # than built and pushed in this job, so that the token that can write the
-      # package is never in the job that runs the suite's npm packages and the suite's
-      # code. The price is that the pushed image is not the file that was saved but
-      # the image that file loads as. `publish` checks the loaded image's ID against
-      # the one tested here, and after the push it pulls the image back by digest and
-      # checks that it has the same layers and configuration.
-      - name: Save the tested image
-        run: docker save --output "$RUNNER_TEMP/image.tar" "$TESTED_TAG"
-
-      - name: Keep the tested image
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: tested-image
-          path: ${{ runner.temp }}/image.tar
-          if-no-files-found: error
-          retention-days: 7
-
   publish:
     name: The tested image is pushed and attested
-    needs: check
+    needs: [build, check]
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # Deploys from main only, and waits for a maintainer's approval: the push to a
+    # public package is the one step of a release a person signs off.
+    environment: release
     outputs:
       digest: ${{ steps.push.outputs.digest }}
     permissions:
@@ -151,7 +199,7 @@ jobs:
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: tested-image
+          name: built-image
           path: ${{ runner.temp }}/tested
 
       # GHCR has no immutable tags, so this step is the only thing that keeps a version
@@ -164,7 +212,7 @@ jobs:
         id: push
         env:
           VERSION: ${{ inputs.version }}
-          TESTED_ID: ${{ needs.check.outputs.image-id }}
+          TESTED_ID: ${{ needs.build.outputs.image-id }}
           GHCR_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
@@ -235,18 +283,33 @@ jobs:
         run: |
           set -euo pipefail
           echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-          gh attestation verify "oci://${IMAGE}@${DIGEST}" --repo "$GITHUB_REPOSITORY" 2>&1 | tee "$RUNNER_TEMP/verify.txt"
+          # The JSON form: the text form is printed only to a terminal, so on a runner it
+          # is empty. The record job writes `verify.txt` from this, through
+          # scripts/attestation-summary.mjs.
+          #
+          # `--repo` alone accepts an attestation any workflow of this repository made,
+          # from any branch. This accepts only one this workflow made, from main, on a
+          # GitHub-hosted runner, with SLSA build provenance as its predicate.
+          gh attestation verify "oci://${IMAGE}@${DIGEST}" \
+            --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "${GITHUB_REPOSITORY}/.github/workflows/release.yml" \
+            --source-ref refs/heads/main \
+            --deny-self-hosted-runners \
+            --predicate-type https://slsa.dev/provenance/v1 \
+            --format json > "$RUNNER_TEMP/verify.json"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: attestation-check
-          path: ${{ runner.temp }}/verify.txt
+          path: ${{ runner.temp }}/verify.json
           if-no-files-found: error
           retention-days: 30
 
   latest:
     name: latest names the highest released image
-    needs: publish
+    # After `verify`, not only `publish`: `latest` never moves to a digest whose
+    # attestation GitHub has not accepted.
+    needs: [publish, verify]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # Its own group, as dpp-core's image workflow has: runs for different releases
@@ -296,7 +359,7 @@ jobs:
 
   record:
     name: The result is written and an issue asks for it to be recorded
-    needs: [check, publish, verify]
+    needs: [build, check, publish, verify]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -325,13 +388,15 @@ jobs:
         env:
           PROJECT: ${{ inputs.project }}
           VERSION: ${{ inputs.version }}
-          CORE_COMMIT: ${{ needs.check.outputs.core-commit }}
+          CORE_COMMIT: ${{ needs.build.outputs.core-commit }}
           SUITE_COMMIT: ${{ needs.check.outputs.suite-commit }}
           DIGEST: ${{ needs.publish.outputs.digest }}
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/out"
           mkdir -p "$out"
+          node scripts/attestation-summary.mjs "$RUNNER_TEMP/in/attestation/verify.json" "$IMAGE" "$DIGEST" \
+            > "$RUNNER_TEMP/in/attestation/verify.txt"
           cp "$RUNNER_TEMP/in/report/report.json" "$RUNNER_TEMP/in/attestation/verify.txt" "$out/"
           node scripts/build-result.mjs \
             --out "$out/result.json" \

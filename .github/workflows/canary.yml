@@ -3,7 +3,9 @@
 #
 #   suite   the shared procedure against dpp-core's `main`, so a change there that
 #           breaks the recipe or a row is seen before a release is cut;
-#   ledger  the published images, dpp-core's release tags and `results/` still agree;
+#   ledger  the published images, dpp-core's release tags and `results/` still agree:
+#           each version tag names the digest its result records, `latest` names
+#           the highest release, and each version carries the release attestation;
 #   report  one tracking issue, opened when either fails, updated while it keeps
 #           failing and closed when both pass. It is one issue, found by its title,
 #           so a failure that lasts a month is one issue and not four.
@@ -40,6 +42,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Full history: the image's revision label is the last commit that changed the
+          # recipe, and scripts/build-image.sh refuses a shallow checkout.
+          fetch-depth: 0
 
       - name: Check out dpp-core
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -56,10 +61,18 @@ jobs:
       - name: The image recipe builds with dpp-core's toolchain
         run: node scripts/toolchain-guard.mjs core
 
+      # Built before any code of the suite is installed or run.
+      - name: Build the image
+        id: build
+        uses: ./.github/actions/vc-jose-cose-build # zizmor: ignore[self-repository] the `$/` form is newer than the actionlint and zizmor versions pinned in lint.yml
+        with:
+          core-path: core
+
       - name: Run the suite
         uses: ./.github/actions/vc-jose-cose-run # zizmor: ignore[self-repository] the `$/` form is newer than the actionlint and zizmor versions pinned in lint.yml
         with:
           core-path: core
+          image-id: ${{ steps.build.outputs.image-id }}
 
   ledger:
     name: The published images, the release tags and results/ agree
@@ -68,7 +81,7 @@ jobs:
     permissions:
       contents: read # read this repository, for its scripts
       packages: read # list the package's versions, and read the image when it is private
-      attestations: read # verify the attestation of :latest
+      attestations: read # verify the attestation of each published version
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
