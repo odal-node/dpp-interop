@@ -12,7 +12,19 @@ export const RUN_URL = /^https:\/\/github\.com\/odal-node\/dpp-interop\/actions\
 // and the repository of the suite, which belongs to someone else.
 export const SUITES = {
   'vc-jose-cose': 'https://github.com/w3c/vc-jose-cose-test-suite',
+  did: 'https://github.com/w3c/did-test-suite',
 };
+
+// What a result of each suite records as the thing that was run, and attested. The
+// VC-JOSE-COSE suite runs an image; the DID suite runs over documents the release
+// produced, and runs no image of ours.
+export const SUBJECTS = {
+  'vc-jose-cose': 'image',
+  did: 'documents',
+};
+
+// The folder of the suite whose repository is `repository`, or undefined.
+export const suiteFolder = (repository) => Object.keys(SUITES).find((folder) => SUITES[folder] === repository);
 
 // Each project's standards register, where its claims live, as a path in its repository.
 export const REGISTERS = {
@@ -26,11 +38,31 @@ export const projectRepository = (project) => `https://github.com/odal-node/${pr
 export const registerFor = (project, version) =>
   `${projectRepository(project)}/blob/v${version}/${REGISTERS[project]}`;
 
-// The rows of a mocha JSON report: `ran` is the rows that ran, passed or failed.
-export function countRows(report) {
-  const passed = (report.passes ?? []).length;
-  const failed = (report.failures ?? []).length;
-  return {ran: passed + failed, passed, failed, skipped: (report.pending ?? []).length};
+// The rows of a suite's own report: `ran` is the rows that ran, passed or failed. The
+// VC-JOSE-COSE suite writes a mocha JSON report, and a row is a test. The DID suite
+// writes a jest JSON report, and a row is an assertion, as the checker in dpp-core
+// counts them; any status but passed or failed did not run.
+export function countRows(report, suite) {
+  if (suite === 'vc-jose-cose') {
+    const passed = (report.passes ?? []).length;
+    const failed = (report.failures ?? []).length;
+    return {ran: passed + failed, passed, failed, skipped: (report.pending ?? []).length};
+  }
+  if (suite === 'did') {
+    const statuses = (report.testResults ?? []).flatMap((file) => (file.assertionResults ?? []).map((row) => row.status));
+    const passed = statuses.filter((status) => status === 'passed').length;
+    const failed = statuses.filter((status) => status === 'failed').length;
+    return {ran: passed + failed, passed, failed, skipped: statuses.length - passed - failed};
+  }
+  throw new Error(`no row count for the suite ${suite}`);
+}
+
+// When the suite's run started, from its own report, or undefined when the report
+// does not say.
+export function runStart(report, suite) {
+  if (suite === 'vc-jose-cose') return report.stats?.start;
+  if (suite === 'did') return report.startTime === undefined ? undefined : new Date(report.startTime).toISOString();
+  throw new Error(`no run start for the suite ${suite}`);
 }
 
 // Results recorded before a rule existed, by `<project>/<version>`, with the rules each

@@ -1,0 +1,34 @@
+{
+  "project": "dpp-core",
+  "version": "0.26.0",
+  "source": {
+    "repository": "https://github.com/odal-node/dpp-core",
+    "commit": "0123456789abcdef0123456789abcdef01234567"
+  },
+  "documents": {
+    "file": "implementation.json",
+    "sha256": "bd2fd6a48cbb13fbb0ab1a696899e54197e07b2da0698920a555f225821f2412"
+  },
+  "suite": {
+    "repository": "https://github.com/w3c/did-test-suite",
+    "commit": "fedcba9876543210fedcba9876543210fedcba98"
+  },
+  "run": {
+    "url": "https://github.com/odal-node/dpp-interop/actions/runs/1234567890",
+    "date": "2026-01-02T03:04:05Z"
+  },
+  "rows": {
+    "ran": 5,
+    "passed": 5,
+    "failed": 0,
+    "skipped": 2
+  },
+  "disclosures": [
+    "Only the suite's did-core-properties and did-production test suites ran, over the DID documents the release produced: no DID resolution and no DID method was tested."
+  ],
+  "attestation": {
+    "verified": true,
+    "output": "Loaded digest sha256:aaaa for oci://example\nThe following policy criteria will be enforced:\n"
+  },
+  "register": "https://github.com/odal-node/dpp-core/blob/v0.26.0/docs/architecture/STANDARDS.md"
+}

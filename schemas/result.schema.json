@@ -4,7 +4,7 @@
   "description": "One run of a suite that someone else wrote, against one released artifact. It records what was run and what happened. It restates no claim: whether a project claims conformance is said in that project's own standards register, which the `register` member points at.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["project", "version", "source", "image", "suite", "run", "rows", "disclosures", "attestation", "register"],
+  "required": ["project", "version", "source", "suite", "run", "rows", "disclosures", "attestation", "register"],
   "properties": {
     "project": {
       "description": "The Odal Node project whose release was run.",
@@ -16,7 +16,7 @@
       "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
     },
     "source": {
-      "description": "The release that was built into the image.",
+      "description": "The release the run was built from: built into the image, or the source the documents were produced from.",
       "type": "object",
       "additionalProperties": false,
       "required": ["repository", "commit"],
@@ -26,7 +26,7 @@
       }
     },
     "image": {
-      "description": "The image that was run, and that was pushed: the same bytes.",
+      "description": "The image that was run, and that was pushed: the same bytes. A result records either `image` or `documents`, as its suite requires (`SUBJECTS` in scripts/record-rules.mjs), never both.",
       "type": "object",
       "additionalProperties": false,
       "required": ["name", "tag", "digest"],
@@ -34,6 +34,16 @@
         "name": {"type": "string", "pattern": "^ghcr\\.io/[a-z0-9._/-]+$"},
         "tag": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
         "digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"}
+      }
+    },
+    "documents": {
+      "description": "What a suite that runs no image judged: the documents the release produced, kept beside this result as `file`. `sha256` is the digest of its bytes, the subject the attestation covers.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "sha256"],
+      "properties": {
+        "file": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*\\.json$"},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
       }
     },
     "suite": {
@@ -77,8 +87,8 @@
       "additionalProperties": false,
       "required": ["verified", "output"],
       "properties": {
-        "verified": {"description": "Whether `gh attestation verify` accepted the image digest. Always true: the release workflow records only a digest whose attestation was accepted.", "type": "boolean", "enum": [true]},
-        "output": {"description": "What it accepted for the image digest, as scripts/attestation-summary.mjs writes it from the JSON form. Empty in the dpp-core 0.25.0 result, whose run captured the text form, which `gh` prints only to a terminal.", "type": "string"}
+        "verified": {"description": "Whether `gh attestation verify` accepted the subject: the image digest, or the sha256 of the documents. Always true: the release workflow records only a subject whose attestation was accepted.", "type": "boolean", "enum": [true]},
+        "output": {"description": "What it accepted for the subject, as scripts/attestation-summary.mjs writes it from the JSON form. Empty in the dpp-core 0.25.0 result, whose run captured the text form, which `gh` prints only to a terminal.", "type": "string"}
       }
     },
     "register": {

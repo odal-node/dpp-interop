@@ -66,15 +66,19 @@ const day = (iso) => new Date(iso).toISOString().slice(0, 10);
 export function renderTable(rows) {
   if (rows.length === 0) return EMPTY;
   const lines = [
-    '| Project | Version | Suite | Rows | Image digest | Run date | Folder |',
+    '| Project | Version | Suite | Rows | Artifact | Run date | Folder |',
     '| --- | --- | --- | --- | --- | --- | --- |',
   ];
   for (const {project, version, suite, result} of rows) {
     const folder = `results/${project}/${version}/${suite}`;
     const {ran, passed, skipped} = result.rows;
-    const digest = short(result.image.digest.replace(/^sha256:/, ''));
+    // The attested subject: the image by its digest, or the documents by their sha256.
+    const artifact =
+      result.image !== undefined
+        ? `image \`sha256:${short(result.image.digest.replace(/^sha256:/, ''))}\``
+        : `documents \`sha256:${short(result.documents.sha256)}\``;
     lines.push(
-      `| ${project} | ${version} | ${suite} (\`${short(result.suite.commit)}\`) | ${passed}/${ran} (skipped ${skipped}) | \`sha256:${digest}\` | ${day(result.run.date)} | [${folder}](${folder}/) |`,
+      `| ${project} | ${version} | ${suite} (\`${short(result.suite.commit)}\`) | ${passed}/${ran} (skipped ${skipped}) | ${artifact} | ${day(result.run.date)} | [${folder}](${folder}/) |`,
     );
   }
   return lines.join('\n');

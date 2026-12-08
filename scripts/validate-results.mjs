@@ -10,6 +10,8 @@
 // The schema says what a result looks like. These rules it cannot say are checked
 // here as well:
 //   - `rows.ran` is `rows.passed` plus `rows.failed`;
+//   - it records one subject, `image` or `documents`, the one its suite runs over
+//     (`SUBJECTS`);
 //   - `image.tag` is `version`, since the image is tagged with the release;
 //   - the result names this repository's image, a run of this repository's
 //     workflows, the project's own repository, a suite run here, and the project's
@@ -19,12 +21,14 @@
 //     project, that version and that suite, so a result cannot sit in another
 //     release's folder;
 //   - the files beside it agree with it: the rows `report.json` counts are its rows,
-//     and `verify.txt` is its attestation output, byte for byte. Under `results/`
-//     both must be there. Elsewhere, as in the folder the release workflow writes,
-//     each is checked when it is there.
+//     `verify.txt` is its attestation output, byte for byte, and the documents file
+//     of a documents result has the sha256 it records. Under `results/` each must be
+//     there. Elsewhere, as in the folder the release workflow writes, each is checked
+//     when it is there.
 // A result recorded before one of these rules existed is named with that rule in
 // `PREDATES`, in `record-rules.mjs`, and is not held to it.
 
+import {createHash} from 'node:crypto';
 import {existsSync, readdirSync, readFileSync, statSync} from 'node:fs';
 import {dirname, join, resolve, sep} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
@@ -35,7 +39,9 @@ import {
   projectRepository,
   registerFor,
   RUN_URL,
+  SUBJECTS,
   SUITES,
+  suiteFolder,
 } from './record-rules.mjs';
 import {validate} from './validate.mjs';
 
@@ -66,11 +72,22 @@ export function checkResult(schema, result, file = '') {
   if (result.rows.ran !== result.rows.passed + result.rows.failed) {
     problems.push('/rows: ran is not passed plus failed');
   }
-  if (result.image.tag !== result.version) {
-    problems.push('/image/tag: is not the version of the release');
+  const folder = suiteFolder(result.suite.repository);
+  const subject = SUBJECTS[folder];
+  if (result.image !== undefined && result.documents !== undefined) {
+    problems.push('/image, /documents: a result records one subject, and this one records both');
+  } else if (result.image === undefined && result.documents === undefined) {
+    problems.push('/image, /documents: a result records one subject, and this one records neither');
+  } else if (subject !== undefined && result[subject] === undefined) {
+    problems.push(`/${subject}: required, since the ${folder} suite runs over ${subject === 'image' ? 'an image' : 'documents'}`);
   }
-  if (result.image.name !== IMAGE_NAME) {
-    problems.push(`/image/name: is ${result.image.name}, and a result records ${IMAGE_NAME}`);
+  if (result.image !== undefined) {
+    if (result.image.tag !== result.version) {
+      problems.push('/image/tag: is not the version of the release');
+    }
+    if (result.image.name !== IMAGE_NAME) {
+      problems.push(`/image/name: is ${result.image.name}, and a result records ${IMAGE_NAME}`);
+    }
   }
   if (!RUN_URL.test(result.run.url)) {
     problems.push(`/run/url: ${result.run.url} is not a run of this repository's workflows`);
@@ -104,14 +121,16 @@ export function checkResult(schema, result, file = '') {
 }
 
 // Problems with the files beside a result. `beside` holds `report`, the parsed
-// `report.json`, and `verify`, the text of `verify.txt`, each undefined when the file
-// is not there. `required` says whether both must be.
+// `report.json`, `verify`, the text of `verify.txt`, and `documents`, the bytes of a
+// documents result's file, each undefined when the file is not there. `required`
+// says whether each must be.
 export function checkBeside(result, beside, required) {
   const problems = [];
+  const folder = suiteFolder(result.suite.repository);
   if (beside.report === undefined) {
     if (required) problems.push('report.json: is not beside it');
-  } else {
-    const counted = countRows(beside.report);
+  } else if (folder !== undefined) {
+    const counted = countRows(beside.report, folder);
     for (const key of ['ran', 'passed', 'failed', 'skipped']) {
       if (counted[key] !== result.rows[key]) {
         problems.push(`/rows/${key}: is ${result.rows[key]}, and report.json beside it counts ${counted[key]}`);
@@ -123,10 +142,20 @@ export function checkBeside(result, beside, required) {
   } else if (beside.verify !== result.attestation.output) {
     problems.push('/attestation/output: is not verify.txt beside it, byte for byte');
   }
+  if (result.documents !== undefined) {
+    if (beside.documents === undefined) {
+      if (required) problems.push(`${result.documents.file}: is not beside it`);
+    } else {
+      const digest = createHash('sha256').update(beside.documents).digest('hex');
+      if (digest !== result.documents.sha256) {
+        problems.push(`/documents/sha256: is ${result.documents.sha256}, and ${result.documents.file} beside it is ${digest}`);
+      }
+    }
+  }
   return problems;
 }
 
-function readBeside(file) {
+function readBeside(file, result) {
   const path = (name) => join(dirname(file), name);
   let report;
   if (existsSync(path('report.json'))) {
@@ -137,7 +166,9 @@ function readBeside(file) {
     }
   }
   const verify = existsSync(path('verify.txt')) ? readFileSync(path('verify.txt'), 'utf8') : undefined;
-  return {report, verify};
+  const named = result.documents?.file;
+  const documents = named !== undefined && existsSync(path(named)) ? readFileSync(path(named)) : undefined;
+  return {report, verify, documents};
 }
 
 export function findResults(path) {
@@ -170,7 +201,7 @@ function main() {
       try {
         const result = JSON.parse(readFileSync(file, 'utf8'));
         problems = checkResult(schema, result, file);
-        if (problems.length === 0) problems = checkBeside(result, readBeside(file), ledgerPlace(file) !== null);
+        if (problems.length === 0) problems = checkBeside(result, readBeside(file, result), ledgerPlace(file) !== null);
       } catch (error) {
         problems = [`not readable as JSON: ${error.message}`];
       }

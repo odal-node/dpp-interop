@@ -399,7 +399,7 @@ jobs:
             > "$RUNNER_TEMP/in/attestation/verify.txt"
           cp "$RUNNER_TEMP/in/report/report.json" "$RUNNER_TEMP/in/attestation/verify.txt" "$out/"
           node scripts/build-result.mjs \
-            --out "$out/result.json" \
+            --out "$out/result.json" --suite vc-jose-cose \
             --project "$PROJECT" --version "$VERSION" \
             --source-commit "$CORE_COMMIT" \
             --image-name "$IMAGE" --digest "$DIGEST" \

@@ -195,3 +195,84 @@ test('a file that is not JSON fails', () => {
   assert.equal(result.status, 1);
   assert.match(result.stderr, /not readable as JSON/);
 });
+
+// A DID result: the good fixture with the documents the DID suite judged in place of
+// the image. Its sha256 is that of DOCUMENTS.
+const DOCUMENTS = Buffer.from('{"dids":["did:web:example.com"]}\n');
+const goodDocuments = () => JSON.parse(readFileSync(fixture('result.good-documents.json'), 'utf8'));
+const jestReportOf = ({passed, failed, skipped}) => ({
+  testResults: [
+    {
+      assertionResults: [
+        ...Array.from({length: passed}, () => ({status: 'passed'})),
+        ...Array.from({length: failed}, () => ({status: 'failed'})),
+        ...Array.from({length: skipped}, () => ({status: 'pending'})),
+      ],
+    },
+  ],
+});
+
+test('the documents fixture validates, and every keyword of its subject is enforced', () => {
+  assert.deepEqual(checkResult(schema, goodDocuments()), []);
+  assert.doesNotThrow(() => validate(schema, goodDocuments()));
+});
+
+const SUBJECT_MUTATIONS = {
+  'a result with both subjects': [goodDocuments, (r) => (r.image = good().image), /records both/],
+  'a result with neither subject': [goodDocuments, (r) => delete r.documents, /records neither/],
+  'an image for the DID suite': [
+    goodDocuments,
+    (r) => {
+      delete r.documents;
+      r.image = good().image;
+    },
+    /\/documents: required, since the did suite runs over documents/,
+  ],
+  'documents for the VC-JOSE-COSE suite': [
+    good,
+    (r) => {
+      delete r.image;
+      r.documents = goodDocuments().documents;
+    },
+    /\/image: required, since the vc-jose-cose suite runs over an image/,
+  ],
+  'a documents sha256 that is not 64 hex digits': [goodDocuments, (r) => (r.documents.sha256 = 'abc'), /\/documents\/sha256/],
+  'a documents file that is a path': [goodDocuments, (r) => (r.documents.file = '../implementation.json'), /\/documents\/file/],
+};
+for (const [name, [start, mutate, message]] of Object.entries(SUBJECT_MUTATIONS)) {
+  test(`fails on ${name}`, () => {
+    const result = start();
+    mutate(result);
+    const problems = checkResult(schema, result);
+    assert.ok(problems.length > 0, 'a mutated result must not validate');
+    assert.match(problems.join('\n'), message);
+  });
+}
+
+test('the documents beside a DID result have the sha256 it records, and its rows are jest assertions', () => {
+  const result = goodDocuments();
+  const beside = {report: jestReportOf(result.rows), verify: result.attestation.output, documents: DOCUMENTS};
+  assert.deepEqual(checkBeside(result, beside, true), []);
+  const changed = checkBeside(result, {...beside, documents: Buffer.from('{"dids":[]}\n')}, true).join('\n');
+  assert.match(changed, /\/documents\/sha256: is [0-9a-f]{64}, and implementation\.json beside it is [0-9a-f]{64}/);
+  const recount = checkBeside(result, {...beside, report: jestReportOf({passed: 4, failed: 0, skipped: 3})}, true).join('\n');
+  assert.match(recount, /\/rows\/passed: is 5, and report\.json beside it counts 4/);
+  assert.deepEqual(checkBeside(result, {report: undefined, verify: undefined, documents: undefined}, false), []);
+});
+
+test('in the ledger, a DID result passes with its documents beside it, and fails without them', () => {
+  const folder = 'results/dpp-core/0.26.0/did';
+  const result = goodDocuments();
+  const files = {
+    [`${folder}/result.json`]: JSON.stringify(result),
+    [`${folder}/report.json`]: JSON.stringify(jestReportOf(result.rows)),
+    [`${folder}/verify.txt`]: result.attestation.output,
+    [`${folder}/implementation.json`]: DOCUMENTS,
+  };
+  const whole = run(join(ledger(files), 'results'));
+  assert.equal(whole.status, 0, whole.stderr);
+  delete files[`${folder}/implementation.json`];
+  const without = run(join(ledger(files), 'results'));
+  assert.equal(without.status, 1);
+  assert.match(without.stderr, /implementation\.json: is not beside it/);
+});
