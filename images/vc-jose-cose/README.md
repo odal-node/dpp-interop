@@ -19,7 +19,7 @@ docker image inspect ghcr.io/odal-node/vc-jose-cose-suite:<version> \
 | `io.odal-node.dpp-core.commit` | The dpp-core commit the harness was built from |
 | `org.opencontainers.image.version` | The release version, without the `v` |
 | `org.opencontainers.image.source` | This repository |
-| `org.opencontainers.image.revision` | The last commit of this repository that changed the recipe that built the image: this folder and `scripts/build-image.sh`. A local build from a recipe that differs from that commit has `-modified` after it |
+| `org.opencontainers.image.revision` | The last commit of this repository that changed the recipe that built the image: the `Dockerfile`, its `.dockerignore` and `scripts/build-image.sh`. A local build from a recipe that differs from that commit has `-modified` after it |
 | `org.opencontainers.image.licenses` | `Apache-2.0` |
 | `org.opencontainers.image.title`, `org.opencontainers.image.description` | What the image is |
 
