@@ -67,7 +67,13 @@ The labels on the image name the dpp-core commit it was built from, and the comm
 3. It uploads the `result.json`, the suite's raw report and the output of the attestation check as one artifact, and opens an issue that lists what to do next.
 4. A person adds those files to `results/` in a pull request. The workflows hold no permission to write to the repository's contents.
 
-A weekly `Canary` workflow runs the same procedure against dpp-core's `main`, and checks that every published image has a recorded result and every dpp-core release has an image.
+A weekly `Canary` workflow runs the same procedure against dpp-core's `main`. It also checks the registry against `results/`:
+
+- every published image has a recorded result, and every dpp-core release has an image;
+- each version tag still names the digest its result records, and `latest` names the highest release;
+- each version's attestation is one that the `Release` workflow made from `main`, checked by digest.
+
+A pull request that adds or edits a result is held to the registry in the same way.
 
 ## A result that looks wrong
 

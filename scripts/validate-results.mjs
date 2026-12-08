@@ -140,7 +140,7 @@ function readBeside(file) {
   return {report, verify};
 }
 
-function findResults(path) {
+export function findResults(path) {
   if (!existsSync(path)) return null;
   if (statSync(path).isFile()) return [path];
   return readdirSync(path, {withFileTypes: true}).flatMap((entry) => {
