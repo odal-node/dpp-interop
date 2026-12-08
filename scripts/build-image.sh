@@ -9,11 +9,11 @@
 #
 # It sets every build argument the Dockerfile reads, from the two checkouts:
 #   - CORE_COMMIT, the dpp-core commit, and SOURCE_DATE_EPOCH, that commit's time;
-#   - RECIPE_REVISION, the last commit of this repository that changed the recipe,
-#     which is images/vc-jose-cose and this script, with `-modified` after it when the
-#     recipe differs from that commit, so that the label never names a commit whose
-#     recipe did not build the image. It needs the repository's history, so a shallow
-#     checkout is refused;
+#   - RECIPE_REVISION, the last commit of this repository that changed the recipe:
+#     the files a build reads, which are the Dockerfile, its .dockerignore and this
+#     script. `-modified` follows it when the recipe differs from that commit, so the
+#     label never names a commit whose recipe did not build the image. It needs the
+#     repository's history, so a shallow checkout is refused;
 #   - IMAGE_VERSION, as given;
 #   - CARGO_BUILD_JOBS, only when it is set in the environment.
 #
@@ -31,7 +31,7 @@ recipe="$(cd "$(dirname "$0")/.." && pwd)"
 
 core_commit="$(git -C "$core" rev-parse HEAD)"
 source_date_epoch="$(git -C "$core" log -1 --format=%ct HEAD)"
-recipe_paths=(images/vc-jose-cose scripts/build-image.sh)
+recipe_paths=(images/vc-jose-cose/Dockerfile images/vc-jose-cose/Dockerfile.dockerignore scripts/build-image.sh)
 if [ "$(git -C "$recipe" rev-parse --is-shallow-repository)" = true ]; then
   echo "build-image: $recipe is a shallow checkout, and the revision label is the last commit that changed the recipe; fetch the full history" >&2
   exit 1
