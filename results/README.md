@@ -8,7 +8,7 @@ Each result is a folder, one per project, version and suite:
 results/<project>/<version>/<suite>/
   result.json   the record, validated against ../../../../schemas/result.schema.json
   report.json   the suite's own report, as the run wrote it
-  verify.txt    what `gh attestation verify` printed for the pushed digest
+  verify.txt    what `gh attestation verify` accepted for the pushed digest, written from its JSON form
 ```
 
 For the first suite that is `results/dpp-core/<version>/vc-jose-cose/`.

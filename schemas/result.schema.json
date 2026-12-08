@@ -78,7 +78,7 @@
       "required": ["verified", "output"],
       "properties": {
         "verified": {"description": "Whether `gh attestation verify` accepted the image digest.", "type": "boolean"},
-        "output": {"description": "What it printed.", "type": "string"}
+        "output": {"description": "What it accepted for the image digest, as scripts/attestation-summary.mjs writes it from the JSON form. Empty in the dpp-core 0.25.0 result, whose run captured the text form, which `gh` prints only to a terminal.", "type": "string"}
       }
     },
     "register": {

@@ -25,8 +25,14 @@ docker image inspect ghcr.io/odal-node/vc-jose-cose-suite:<version> \
 ## Verify its attestation
 
 ```bash
-gh attestation verify oci://ghcr.io/odal-node/vc-jose-cose-suite:<version> -R odal-node/dpp-interop
+gh attestation verify oci://ghcr.io/odal-node/vc-jose-cose-suite@<digest> \
+  --repo odal-node/dpp-interop \
+  --signer-workflow odal-node/dpp-interop/.github/workflows/release.yml \
+  --source-ref refs/heads/main \
+  --deny-self-hosted-runners
 ```
+
+`<digest>` is the one the release's `result.json` under `results/` records. A tag can be moved on GHCR, and a digest cannot. The flags after `--repo` accept only an attestation that the `Release` workflow made, from `main`, on a GitHub-hosted runner.
 
 The attestation says that this repository's `Release` workflow built the digest. The image it covers is the one the suite was run against: the workflow saves the tested image, loads it in the job that pushes, and checks that the pushed image has the same layers and configuration.
 

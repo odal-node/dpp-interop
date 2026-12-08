@@ -235,12 +235,25 @@ jobs:
         run: |
           set -euo pipefail
           echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-          gh attestation verify "oci://${IMAGE}@${DIGEST}" --repo "$GITHUB_REPOSITORY" 2>&1 | tee "$RUNNER_TEMP/verify.txt"
+          # The JSON form: the text form is printed only to a terminal, so on a runner it
+          # is empty. The record job writes `verify.txt` from this, through
+          # scripts/attestation-summary.mjs.
+          #
+          # `--repo` alone accepts an attestation any workflow of this repository made,
+          # from any branch. This accepts only one this workflow made, from main, on a
+          # GitHub-hosted runner, with SLSA build provenance as its predicate.
+          gh attestation verify "oci://${IMAGE}@${DIGEST}" \
+            --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "${GITHUB_REPOSITORY}/.github/workflows/release.yml" \
+            --source-ref refs/heads/main \
+            --deny-self-hosted-runners \
+            --predicate-type https://slsa.dev/provenance/v1 \
+            --format json > "$RUNNER_TEMP/verify.json"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: attestation-check
-          path: ${{ runner.temp }}/verify.txt
+          path: ${{ runner.temp }}/verify.json
           if-no-files-found: error
           retention-days: 30
 
@@ -332,6 +345,8 @@ jobs:
           set -euo pipefail
           out="$RUNNER_TEMP/out"
           mkdir -p "$out"
+          node scripts/attestation-summary.mjs "$RUNNER_TEMP/in/attestation/verify.json" "$IMAGE" "$DIGEST" \
+            > "$RUNNER_TEMP/in/attestation/verify.txt"
           cp "$RUNNER_TEMP/in/report/report.json" "$RUNNER_TEMP/in/attestation/verify.txt" "$out/"
           node scripts/build-result.mjs \
             --out "$out/result.json" \
