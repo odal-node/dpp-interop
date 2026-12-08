@@ -5,7 +5,7 @@ import {mkdirSync, mkdtempSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {readSuiteCommit, WORKFLOW} from './suite-commit.mjs';
+import {readSuiteCommit, WORKFLOW, WORKFLOWS} from './suite-commit.mjs';
 
 const script = join(dirname(fileURLToPath(import.meta.url)), 'suite-commit.mjs');
 const COMMIT = 'cf4c93ddf7e1bfef5a3e5db4b9a798b02ea778a9';
@@ -53,4 +53,18 @@ test('the command prints the commit, and fails loudly on a checkout without one'
   const bad = spawnSync(process.execPath, [script, checkout(workflow('  SUITE_COMMIT: nope'))], {encoding: 'utf8'});
   assert.equal(bad.status, 1);
   assert.match(bad.stderr, /not 40 lowercase hex/);
+});
+
+test('the DID suite is read from the workflow that runs it, and an unknown suite is refused', () => {
+  const root = mkdtempSync(join(tmpdir(), 'suite-commit-did-'));
+  mkdirSync(join(root, dirname(WORKFLOWS.did)), {recursive: true});
+  writeFileSync(join(root, WORKFLOWS.did), workflow(`  SUITE_COMMIT: ${'a'.repeat(40)}`));
+  const did = spawnSync(process.execPath, [script, root, 'did'], {encoding: 'utf8'});
+  assert.equal(did.status, 0, did.stderr);
+  assert.equal(did.stdout.trim(), 'a'.repeat(40));
+  const jose = spawnSync(process.execPath, [script, root], {encoding: 'utf8'});
+  assert.equal(jose.status, 1, 'with no suite named, the VC-JOSE-COSE workflow is read, and this checkout has none');
+  const unknown = spawnSync(process.execPath, [script, root, 'other'], {encoding: 'utf8'});
+  assert.equal(unknown.status, 2);
+  assert.match(unknown.stderr, /vc-jose-cose \| did/);
 });

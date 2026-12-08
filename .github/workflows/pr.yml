@@ -162,3 +162,68 @@ jobs:
             exit 1
           fi
           echo "check-run.mjs refused the flipped report, as it must"
+
+  did-suite:
+    name: dpp-vc's DID documents pass the W3C DID test suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check out dpp-core
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: odal-node/dpp-core
+          ref: main
+          path: core
+          persist-credentials: false
+
+      # Node for the scripts that run before the action installs the suite's own.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+
+      # Produced before any code of the suite is installed or run.
+      - name: Produce the DID documents
+        id: build
+        uses: ./.github/actions/did-build # zizmor: ignore[self-repository] the `$/` form is newer than the actionlint and zizmor versions pinned in lint.yml
+        with:
+          core-path: core
+
+      - name: Run the suite
+        id: run
+        uses: ./.github/actions/did-run # zizmor: ignore[self-repository] the `$/` form is newer than the actionlint and zizmor versions pinned in lint.yml
+        with:
+          core-path: core
+          documents: ${{ steps.build.outputs.documents-path }}
+
+      # dpp-core's checker has its own negative control: a broken copy of the documents
+      # must fail the suite. What can drift on this side is the reading of the report, so
+      # a result is built from it as the release would build one, and validated. Its
+      # attestation output says plainly that a pull request run attests nothing; the
+      # result is written under the runner's temporary directory and goes nowhere.
+      - name: The suite's report makes a valid record
+        env:
+          REPORT: ${{ steps.run.outputs.report-path }}
+          DOCUMENTS: ${{ steps.build.outputs.documents-path }}
+          SUITE_COMMIT: ${{ steps.run.outputs.suite-commit }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/record"
+          mkdir -p "$out"
+          cp "$DOCUMENTS" "$out/implementation.json"
+          cp "$REPORT" "$out/report.json"
+          echo "not attested: a pull request run attests nothing" > "$out/verify.txt"
+          node scripts/build-result.mjs \
+            --out "$out/result.json" --suite did \
+            --project dpp-core --version 0.0.0 \
+            --source-commit "$(git -C core rev-parse HEAD)" \
+            --documents "$out/implementation.json" \
+            --suite-commit "$SUITE_COMMIT" \
+            --run-url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
+            --report "$out/report.json" \
+            --verify-output "$out/verify.txt" \
+            --verified true
+          node scripts/validate-results.mjs "$out/result.json"

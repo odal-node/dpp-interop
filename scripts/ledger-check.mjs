@@ -16,6 +16,11 @@
 //   5. `gh attestation verify` accepts every version-tagged digest under the release
 //      policy (ATTESTATION_POLICY in `record-rules.mjs`), by digest, not by tag.
 //
+// The five are about the image, so they read the results that record one. A result
+// that records documents (the DID suite's) has no image and no registry: a sixth check
+// asks `gh attestation verify` whether the documents beside it still carry the release
+// workflow's attestation, by their sha256.
+//
 // While the image package does not exist, each check passes with a note, because
 // nothing has been published and nothing is owed, unless a result is recorded, which
 // then names an image that is not there. The command exits 1 when a check fails,
@@ -24,10 +29,10 @@
 
 import {spawnSync} from 'node:child_process';
 import {readFileSync, writeFileSync} from 'node:fs';
-import {relative, sep} from 'node:path';
+import {dirname, join, relative, sep} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {IMAGE_NAME as IMAGE} from './record-rules.mjs';
-import {verifyAttestation} from './registry-check.mjs';
+import {verifyAttestation, verifyFileArgs} from './registry-check.mjs';
 import {findResults} from './validate-results.mjs';
 
 export const GRACE_DAYS = 7;
@@ -156,11 +161,24 @@ function coreReleaseTags() {
   return result.stdout.split('\n').filter(Boolean).map((line) => line.split('\trefs/tags/')[1]);
 }
 
-// Each result under `dir`, with the version and digest it records.
+// Each image result under `dir`, with the version and digest it records.
 function recordedResults(dir) {
-  return (findResults(dir) ?? []).map((file) => {
+  return (findResults(dir) ?? []).flatMap((file) => {
     const result = JSON.parse(readFileSync(file, 'utf8'));
-    return {path: relative(dir, file).split(sep).join('/'), version: result.version, digest: result.image?.digest};
+    if (result.image === undefined) return [];
+    return [{path: relative(dir, file).split(sep).join('/'), version: result.version, digest: result.image.digest}];
+  });
+}
+
+// The sixth check: each documents result's file, beside it, still carries the release
+// workflow's attestation. `verify(path)` answers as verifyAttestation does.
+export function checkDocuments(dir, verify) {
+  return (findResults(dir) ?? []).flatMap((file) => {
+    const result = JSON.parse(readFileSync(file, 'utf8'));
+    if (result.documents === undefined) return [];
+    const attested = verify(join(dirname(file), result.documents.file));
+    const path = relative(dir, file).split(sep).join('/');
+    return attested.ok ? [] : [`${path}: its documents (sha256:${result.documents.sha256}) no longer carry the release workflow's attestation: ${attested.detail}`];
   });
 }
 
@@ -192,6 +210,7 @@ function main() {
       now: new Date(),
       attestations: published === null ? null : attestationsOf(published),
     });
+    outcome.problems.push(...checkDocuments(options.results, (path) => verifyAttestation(path, spawnSync, verifyFileArgs)));
   } catch (error) {
     console.error(`ledger-check: ${error.message}`);
     process.exit(2);

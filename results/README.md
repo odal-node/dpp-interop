@@ -27,6 +27,16 @@ A result is added through a pull request, from the artifact a release run upload
 - its rows are the ones the `report.json` beside it counts, its attestation output is the `verify.txt` beside it, byte for byte, and the documents beside a documents result have the sha256 it records;
 - the attestation was accepted, no row failed, and its output is not empty.
 
-A pull request that adds or edits a result also runs `node scripts/registry-check.mjs` on it. The registry must serve the recorded digest under the version's tag, and that digest must carry the attestation the `Release` workflow made from `main`. The weekly canary asks the same of every result.
+A pull request that adds or edits a result also runs `node scripts/registry-check.mjs` on it. For an image result, the registry must serve the recorded digest under the version's tag, and that digest must carry the attestation the `Release` workflow made from `main`. For a documents result, there is no registry: the documents beside it must carry that attestation, by their sha256. The weekly canary asks the same of every result.
+
+To verify a DID result's documents yourself, from its folder:
+
+```bash
+gh attestation verify implementation.json \
+  --repo odal-node/dpp-interop \
+  --signer-workflow odal-node/dpp-interop/.github/workflows/release.yml \
+  --source-ref refs/heads/main \
+  --deny-self-hosted-runners
+```
 
 A result recorded before one of these rules existed is not edited to meet it. `PREDATES` in `scripts/record-rules.mjs` names it, with the rule and the reason.

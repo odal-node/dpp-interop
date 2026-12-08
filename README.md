@@ -8,6 +8,8 @@ Status: alpha, pre-production.
 
 The [W3C VC-JOSE-COSE test suite](https://github.com/w3c/vc-jose-cose-test-suite), against the `dpp-vc` harness image built from a [dpp-core](https://github.com/odal-node/dpp-core) release. The harness, the checker that holds a run to what dpp-core declares, the feature manifest and the pin of the suite commit all stay in dpp-core. This repository reads them from a dpp-core checkout at the commit being built, and holds none of them. What it holds is the image recipe, the workflows that run and publish a release, and the results.
 
+The [W3C DID test suite](https://github.com/w3c/did-test-suite), over the DID documents `dpp-vc`'s own builder produces from a dpp-core release. The suite's two test suites about documents run, `did-core-properties` and `did-production`, so no DID resolution and no DID method is tested. dpp-core's checker, which judges the run and keeps the suite's report, and the pin of the suite commit stay in dpp-core. No image is involved: the release run attests the documents themselves, and they are recorded beside the result. The first result follows dpp-core 0.26.0, the first release whose checker keeps the report.
+
 Planned: suites run against released [dpp-engine](https://github.com/odal-node/dpp-engine) images.
 
 ## Results
@@ -76,16 +78,17 @@ The labels on the image name the dpp-core commit it was built from, and the comm
 
 ## How a result reaches this repository
 
-1. A maintainer runs the `Release` workflow by hand, with a dpp-core version. It refuses unless the tag `v<version>` is a commit on dpp-core's `main` whose `Cargo.toml` states that version.
-2. It builds the image from that commit, in a job where no code of the suite runs, then runs the suite against that image in another job. If dpp-core's checker accepts the run, the image that was built is pushed and attested. The push waits for a maintainer's approval in the `release` environment, which deploys from `main` only. `latest` moves only after GitHub has accepted the attestation.
-3. It uploads the `result.json`, the suite's raw report and the output of the attestation check as one artifact, and opens an issue that lists what to do next.
+1. A maintainer runs the `Release` workflow by hand, with a dpp-core version and a suite. It refuses unless the tag `v<version>` is a commit on dpp-core's `main` whose `Cargo.toml` states that version.
+2. For the VC-JOSE-COSE suite, it builds the image from that commit, in a job where no code of the suite runs, then runs the suite against that image in another job. If dpp-core's checker accepts the run, the image that was built is pushed and attested. The push waits for a maintainer's approval in the `release` environment, which deploys from `main` only. `latest` moves only after GitHub has accepted the attestation. For the DID suite, it produces the DID documents from that commit where no code of the suite runs, runs the suite over them in another job, and, if dpp-core's checker accepts the run, attests the documents that were produced, after the same approval. Nothing is pushed.
+3. It uploads the `result.json`, the suite's raw report, the output of the attestation check and, for the DID suite, the documents, as one artifact, and opens an issue that lists what to do next.
 4. A person adds those files to `results/` in a pull request. The workflows hold no permission to write to the repository's contents.
 
-A weekly `Canary` workflow runs the same procedure against dpp-core's `main`. It also checks the registry against `results/`:
+A weekly `Canary` workflow runs the same procedures against dpp-core's `main`, both suites. It also checks the registry against `results/`:
 
 - every published image has a recorded result, and every dpp-core release has an image;
 - each version tag still names the digest its result records, and `latest` names the highest release;
-- each version's attestation is one that the `Release` workflow made from `main`, checked by digest.
+- each version's attestation is one that the `Release` workflow made from `main`, checked by digest;
+- the documents of each DID result still carry that workflow's attestation, checked by their sha256.
 
 A pull request that adds or edits a result is held to the registry in the same way.
 

@@ -3,11 +3,12 @@
 #
 #   suite   the shared procedure against dpp-core's `main`, so a change there that
 #           breaks the recipe or a row is seen before a release is cut;
+#   did-suite  the DID suite's procedure against dpp-core's `main`, for the same reason;
 #   ledger  the published images, dpp-core's release tags and `results/` still agree:
 #           each version tag names the digest its result records, `latest` names
 #           the highest release, and each version carries the release attestation;
-#   report  one tracking issue, opened when either fails, updated while it keeps
-#           failing and closed when both pass. It is one issue, found by its title,
+#   report  one tracking issue, opened when any of them fails, updated while it keeps
+#           failing and closed when all of them pass. It is one issue, found by its title,
 #           so a failure that lasts a month is one issue and not four.
 #
 # It never publishes: no job here can write a package.
@@ -113,9 +114,45 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
+  did-suite:
+    name: The DID suite against dpp-core's main
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check out dpp-core
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: odal-node/dpp-core
+          ref: main
+          path: core
+          persist-credentials: false
+
+      # Node for the scripts that run before the action installs the suite's own.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+
+      # Produced before any code of the suite is installed or run.
+      - name: Produce the DID documents
+        id: build
+        uses: ./.github/actions/did-build # zizmor: ignore[self-repository] the `$/` form is newer than the actionlint and zizmor versions pinned in lint.yml
+        with:
+          core-path: core
+
+      - name: Run the suite
+        id: run
+        uses: ./.github/actions/did-run # zizmor: ignore[self-repository] the `$/` form is newer than the actionlint and zizmor versions pinned in lint.yml
+        with:
+          core-path: core
+          documents: ${{ steps.build.outputs.documents-path }}
+
   report:
     name: The tracking issue is opened, updated or closed
-    needs: [suite, ledger]
+    needs: [suite, did-suite, ledger]
     if: ${{ always() && !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -132,6 +169,7 @@ jobs:
       - name: Open, update or close the tracking issue
         env:
           SUITE_RESULT: ${{ needs.suite.result }}
+          DID_SUITE_RESULT: ${{ needs.did-suite.result }}
           LEDGER_RESULT: ${{ needs.ledger.result }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -141,9 +179,9 @@ jobs:
           number="$(gh issue list --state open --search "\"${TRACKING_TITLE}\" in:title" --json number,title \
             | jq --arg t "$TRACKING_TITLE" '[.[] | select(.title == $t)][0].number // empty')"
 
-          if [ "$SUITE_RESULT" = success ] && [ "$LEDGER_RESULT" = success ]; then
+          if [ "$SUITE_RESULT" = success ] && [ "$DID_SUITE_RESULT" = success ] && [ "$LEDGER_RESULT" = success ]; then
             if [ -n "$number" ]; then
-              gh issue close "$number" --comment "Both checks pass again: ${run_url}"
+              gh issue close "$number" --comment "Every check passes again: ${run_url}"
             fi
             exit 0
           fi
@@ -152,6 +190,7 @@ jobs:
             echo "The weekly canary failed: ${run_url}"
             echo
             echo "- Suite against dpp-core's main: ${SUITE_RESULT}"
+            echo "- DID suite against dpp-core's main: ${DID_SUITE_RESULT}"
             echo "- Ledger: ${LEDGER_RESULT}"
             if [ -s "$RUNNER_TEMP/findings/findings.md" ]; then
               echo

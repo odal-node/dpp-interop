@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {ATTESTATION_POLICY, IMAGE_NAME} from './record-rules.mjs';
-import {checkRecorded, verifyArgs, verifyAttestation} from './registry-check.mjs';
+import {checkRecorded, verifyArgs, verifyAttestation, verifyFileArgs} from './registry-check.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIGEST = `sha256:${'d'.repeat(64)}`;
@@ -73,12 +73,18 @@ const carries = (words, [flag, value]) => {
   return at >= 0 && (value === undefined || words[at + 1] === value);
 };
 
-test('the release workflow verifies with exactly the policy', () => {
+// Two commands: the image's, by digest, and the DID documents', by file. Both are held
+// to the one policy, since both attestations are this workflow's.
+test('the release workflow verifies with exactly the policy, the image and the documents alike', () => {
   const commands = verifyCommands('.github/workflows/release.yml');
-  assert.equal(commands.length, 1);
-  for (const pair of ATTESTATION_POLICY) assert.ok(carries(commands[0], pair), `release.yml lacks ${pair.join(' ')}`);
-  const flags = commands[0].filter((word) => word.startsWith('--') && word !== '--format');
-  assert.deepEqual(flags.sort(), ATTESTATION_POLICY.map(([flag]) => flag).sort());
+  assert.equal(commands.length, 2);
+  assert.match(commands[0][3], /^oci:\/\//);
+  assert.match(commands[1][3], /implementation\.json$/);
+  for (const command of commands) {
+    for (const pair of ATTESTATION_POLICY) assert.ok(carries(command, pair), `release.yml lacks ${pair.join(' ')}`);
+    const flags = command.filter((word) => word.startsWith('--') && word !== '--format');
+    assert.deepEqual(flags.sort(), ATTESTATION_POLICY.map(([flag]) => flag).sort());
+  }
 });
 
 // The READMEs leave out `--predicate-type`, whose default in `gh` is SLSA provenance v1,
@@ -94,4 +100,24 @@ test('both READMEs tell a reader to verify by digest with the policy', () => {
       }
     }
   }
+});
+
+test('a documents result is verified by its file beside it, and the registry is not asked', () => {
+  const documents = {
+    file: 'results/dpp-core/0.26.0/did/result.json',
+    result: {version: '0.26.0', documents: {file: 'implementation.json', sha256: 'e'.repeat(64)}},
+  };
+  const asked = [];
+  const lookup = () => {
+    throw new Error('the registry must not be asked about a documents result');
+  };
+  const accepted = checkRecorded([documents], {lookup, verify: () => ({ok: true}), verifyFile: (path) => (asked.push(path), {ok: true, detail: ''})});
+  assert.deepEqual(accepted, []);
+  assert.deepEqual(asked, ['results/dpp-core/0.26.0/did/implementation.json']);
+  const refused = checkRecorded([documents], {lookup, verify: () => ({ok: true}), verifyFile: () => ({ok: false, detail: 'no attestation'})});
+  assert.match(refused.join('\n'), /the attestation of implementation\.json \(sha256:e{64}\) is not one the release workflow made from main: no attestation/);
+});
+
+test('a file is verified with every flag of the policy', () => {
+  assert.deepEqual(verifyFileArgs('x/implementation.json'), ['attestation', 'verify', 'x/implementation.json', ...ATTESTATION_POLICY.flat()]);
 });

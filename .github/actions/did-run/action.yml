@@ -1,0 +1,92 @@
+name: Run the W3C DID test suite over a dpp-core checkout's documents
+description: >-
+  Runs the W3C DID test suite, at the commit a dpp-core checkout pins, over DID documents
+  that checkout produced, and holds the run to what dpp-core requires with dpp-core's own
+  checker, which keeps the suite's report.
+
+# One definition, used by pr.yml, release.yml and canary.yml.
+#
+# What stays in dpp-core, and is read from the checkout at the commit being built: the
+# checker `.github/scripts/did_suite_oracle.mjs`, which runs the suite's two test suites
+# about documents and fails on a failed, skipped or missing assertion and on a suite that
+# no longer fails over broken documents, and the suite commit (`SUITE_COMMIT` in dpp-core's
+# `did-oracle.yml`). Nothing of them is copied here.
+#
+# The calling job checks this repository out at the workspace root first (the scripts are
+# read from there) and dpp-core at `inputs.core-path`, and produces the documents first,
+# with `.github/actions/did-build`. This action checks out the suite and installs its npm
+# packages, which run lifecycle scripts, so it never needs more than `contents: read`.
+inputs:
+  core-path:
+    description: Path of the dpp-core checkout, relative to the workspace.
+    required: true
+  documents:
+    description: Absolute path of the documents file the suite runs over.
+    required: true
+  suite-path:
+    description: Where the suite is checked out, relative to the workspace.
+    required: false
+    default: target/did-test-suite
+outputs:
+  report-path:
+    description: Absolute path of the suite's JSON report, as dpp-core's checker kept it.
+    value: ${{ steps.run.outputs.report }}
+  suite-commit:
+    description: The commit of the suite that was run.
+    value: ${{ steps.pin.outputs.commit }}
+
+runs:
+  using: composite
+  steps:
+    # dpp-core names the suite commit in one place, and a run that cannot read one fails
+    # here, loudly, before anything of the suite is fetched.
+    - name: Read the suite commit dpp-core pins
+      id: pin
+      shell: bash
+      env:
+        CORE_PATH: ${{ inputs.core-path }}
+      run: |
+        commit="$(node "$GITHUB_WORKSPACE/scripts/suite-commit.mjs" "$GITHUB_WORKSPACE/$CORE_PATH" did)"
+        echo "commit=${commit}" >> "$GITHUB_OUTPUT"
+
+    - name: Check out the W3C DID test suite
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        repository: w3c/did-test-suite
+        ref: ${{ steps.pin.outputs.commit }}
+        path: ${{ inputs.suite-path }}
+        persist-credentials: false
+
+    # The Node dpp-core runs this suite with in its own `did-oracle.yml`.
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: "26"
+
+    # `npm ci`, from the suite's own lockfile. Actions sets `CI`, which also makes the
+    # suite's lerna bootstrap install each of its packages with `npm ci`.
+    - name: Install the suite
+      shell: bash
+      working-directory: ${{ inputs.suite-path }}
+      run: npm ci --no-audit --no-fund
+
+    # The third argument asks the checker to keep the suite's own report of the documents
+    # as produced. A dpp-core commit whose checker takes no such argument keeps none, and
+    # the run stops here rather than recording a result without the suite's report.
+    - name: Run the suite and judge it with dpp-core's checker
+      id: run
+      shell: bash
+      env:
+        CORE_PATH: ${{ inputs.core-path }}
+        DOCUMENTS: ${{ inputs.documents }}
+        SUITE_PATH: ${{ inputs.suite-path }}
+      run: |
+        set -euo pipefail
+        report="$GITHUB_WORKSPACE/target/did-report.json"
+        rm -f "$report"
+        node "$GITHUB_WORKSPACE/$CORE_PATH/.github/scripts/did_suite_oracle.mjs" \
+          "$DOCUMENTS" "$GITHUB_WORKSPACE/$SUITE_PATH" "$report"
+        if [ ! -s "$report" ]; then
+          echo "::error::dpp-core's checker at this commit kept no report of the suite"
+          exit 1
+        fi
+        echo "report=${report}" >> "$GITHUB_OUTPUT"

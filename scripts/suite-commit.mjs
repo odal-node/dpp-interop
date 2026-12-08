@@ -1,9 +1,10 @@
-// Reads the commit of the W3C VC-JOSE-COSE test suite that a dpp-core checkout pins.
+// Reads the commit of a W3C test suite that a dpp-core checkout pins.
 //
-//   node scripts/suite-commit.mjs <dpp-core checkout>
+//   node scripts/suite-commit.mjs <dpp-core checkout> [vc-jose-cose | did]
 //
-// dpp-core names the suite commit in one place, the `SUITE_COMMIT` entry of the `env`
-// block of its `vc-jose-cose-suite.yml` workflow. This repository reads that line at
+// dpp-core names each suite's commit in one place, the `SUITE_COMMIT` entry of the
+// `env` block of the workflow that runs it (`WORKFLOWS`; the VC-JOSE-COSE suite when no
+// suite is named). This repository reads that line at
 // the commit being built and keeps no copy of it, so the commit a run uses is the one
 // the release itself was held to. It prints the commit, and exits 1 with a reason when
 // the file is missing, names the entry zero or several times, or names something that
@@ -13,7 +14,11 @@ import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 
-export const WORKFLOW = '.github/workflows/vc-jose-cose-suite.yml';
+export const WORKFLOWS = {
+  'vc-jose-cose': '.github/workflows/vc-jose-cose-suite.yml',
+  did: '.github/workflows/did-oracle.yml',
+};
+export const WORKFLOW = WORKFLOWS['vc-jose-cose'];
 
 // Returns the commit, or throws an Error whose message says what is wrong.
 export function readSuiteCommit(text) {
@@ -26,12 +31,12 @@ export function readSuiteCommit(text) {
 }
 
 function main() {
-  const core = process.argv[2];
-  if (!core) {
-    console.error('usage: node scripts/suite-commit.mjs <dpp-core checkout>');
+  const [core, suite = 'vc-jose-cose', ...rest] = process.argv.slice(2);
+  if (!core || WORKFLOWS[suite] === undefined || rest.length > 0) {
+    console.error(`usage: node scripts/suite-commit.mjs <dpp-core checkout> [${Object.keys(WORKFLOWS).join(' | ')}]`);
     process.exit(2);
   }
-  const file = join(core, WORKFLOW);
+  const file = join(core, WORKFLOWS[suite]);
   let text;
   try {
     text = readFileSync(file, 'utf8');

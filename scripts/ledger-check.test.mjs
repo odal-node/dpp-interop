@@ -1,6 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {compareVersions, evaluate} from './ledger-check.mjs';
+import {mkdirSync, mkdtempSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {checkDocuments, compareVersions, evaluate} from './ledger-check.mjs';
 
 const NOW = new Date('2026-12-31T00:00:00Z');
 const day = (n) => new Date(NOW - n * 86_400_000).toISOString();
@@ -108,4 +111,19 @@ test('a version whose attestation was never asked about fails; not asking at all
   const skipped = evaluate(input({published, attestations: null}));
   assert.deepEqual(skipped.problems, []);
   assert.match(skipped.notes.join(' '), /attestations were not checked/);
+});
+
+test("a documents result's file must still carry the attestation, and an image result is not asked", () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ledger-documents-'));
+  const put = (path, value) => {
+    mkdirSync(join(dir, path, '..'), {recursive: true});
+    writeFileSync(join(dir, path), JSON.stringify(value));
+  };
+  put('dpp-core/0.26.0/did/result.json', {version: '0.26.0', documents: {file: 'implementation.json', sha256: 'f'.repeat(64)}});
+  put('dpp-core/0.26.0/vc-jose-cose/result.json', {version: '0.26.0', image: {digest: `sha256:${'a'.repeat(64)}`}});
+  const asked = [];
+  assert.deepEqual(checkDocuments(dir, (path) => (asked.push(path), {ok: true, detail: ''})), []);
+  assert.deepEqual(asked, [join(dir, 'dpp-core/0.26.0/did/implementation.json')]);
+  const refused = checkDocuments(dir, () => ({ok: false, detail: 'gone'}));
+  assert.deepEqual(refused, [`dpp-core/0.26.0/did/result.json: its documents (sha256:${'f'.repeat(64)}) no longer carry the release workflow's attestation: gone`]);
 });
