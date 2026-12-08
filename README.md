@@ -13,7 +13,9 @@ Planned: suites run against released [dpp-engine](https://github.com/odal-node/d
 ## Results
 
 <!-- results:start -->
-No results yet. The first run follows the dpp-core 0.25.0 release.
+| Project | Version | Suite | Rows | Image digest | Run date | Folder |
+| --- | --- | --- | --- | --- | --- | --- |
+| dpp-core | 0.25.0 | vc-jose-cose (`cf4c93ddf7e1`) | 35/35 (skipped 0) | `sha256:d0e7f453fe00` | 2026-12-07 | [results/dpp-core/0.25.0/vc-jose-cose](results/dpp-core/0.25.0/vc-jose-cose/) |
 <!-- results:end -->
 
 A result is a `result.json` that follows [`schemas/result.schema.json`](schemas/result.schema.json), kept with the suite's raw report under `results/<project>/<version>/<suite>/`. See [`results/README.md`](results/README.md).

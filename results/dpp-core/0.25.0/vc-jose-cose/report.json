@@ -1,0 +1,648 @@
+{
+  "stats": {
+    "suites": 6,
+    "tests": 35,
+    "passes": 35,
+    "pending": 0,
+    "failures": 0,
+    "start": "2026-12-07T21:49:17.686Z",
+    "end": "2026-12-07T21:49:36.807Z",
+    "duration": 19121
+  },
+  "tests": [
+    {
+      "title": "1. JWT Basic Credential Issuance",
+      "fullTitle": "JOSE Tests dpp-vc 1. JWT Basic Credential Issuance",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 1271,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "2. JWT Credential Issuance with All Optional Fields",
+      "fullTitle": "JOSE Tests dpp-vc 2. JWT Credential Issuance with All Optional Fields",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 528,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "3. JWT Basic Presentation Issuance",
+      "fullTitle": "JOSE Tests dpp-vc 3. JWT Basic Presentation Issuance",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 543,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "4. JWT Complex Presentation Issuance",
+      "fullTitle": "JOSE Tests dpp-vc 4. JWT Complex Presentation Issuance",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 534,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "5. JWT Issuance with Unknown Extensions",
+      "fullTitle": "JOSE Tests dpp-vc 5. JWT Issuance with Unknown Extensions",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 529,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "6. JWT Basic Credential Verification",
+      "fullTitle": "JOSE Tests dpp-vc 6. JWT Basic Credential Verification",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 521,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "7. JWT Presentation Verification",
+      "fullTitle": "JOSE Tests dpp-vc 7. JWT Presentation Verification",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 540,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "8. JWT Issuer Match Verification",
+      "fullTitle": "JOSE Tests dpp-vc 8. JWT Issuer Match Verification",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 533,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "9. JWT Verification With Unknown Extensions",
+      "fullTitle": "JOSE Tests dpp-vc 9. JWT Verification With Unknown Extensions",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 533,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "10. JWT Unsecured Credential Verification",
+      "fullTitle": "JOSE Tests dpp-vc 10. JWT Unsecured Credential Verification",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 544,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "11. JWT Unsecured Presentation Verification",
+      "fullTitle": "JOSE Tests dpp-vc 11. JWT Unsecured Presentation Verification",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 521,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "12. JWT Credential with an Invalid Signature",
+      "fullTitle": "JOSE Tests dpp-vc 12. JWT Credential with an Invalid Signature",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 523,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "13. JWT Credential with an Invalid Media Type",
+      "fullTitle": "JOSE Tests dpp-vc 13. JWT Credential with an Invalid Media Type",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 520,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "14. JWT Presentation with an Invalid Media Type",
+      "fullTitle": "JOSE Tests dpp-vc 14. JWT Presentation with an Invalid Media Type",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 518,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "15. JWT Credential with vc and/or vp Claims",
+      "fullTitle": "JOSE Tests dpp-vc 15. JWT Credential with vc and/or vp Claims",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 526,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "16. JWT Presentation with Invalid Credential",
+      "fullTitle": "JOSE Tests dpp-vc 16. JWT Presentation with Invalid Credential",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 523,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "17. SD-JWT Basic Credential Issuance",
+      "fullTitle": "SD-JWT Tests dpp-vc 17. SD-JWT Basic Credential Issuance",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 530,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "18. SD-JWT Complex Credential Issuance",
+      "fullTitle": "SD-JWT Tests dpp-vc 18. SD-JWT Complex Credential Issuance",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 523,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "19. SD-JWT Presentation Issuance",
+      "fullTitle": "SD-JWT Tests dpp-vc 19. SD-JWT Presentation Issuance",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 517,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "20. SD-JWT Basic Credential Verification",
+      "fullTitle": "SD-JWT Tests dpp-vc 20. SD-JWT Basic Credential Verification",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 524,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "21. SD-JWT Complex Credential Verification",
+      "fullTitle": "SD-JWT Tests dpp-vc 21. SD-JWT Complex Credential Verification",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 520,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "22. SD-JWT Presentation Verification",
+      "fullTitle": "SD-JWT Tests dpp-vc 22. SD-JWT Presentation Verification",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 516,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "23. SD-JWT Credential With an Invalid Signature",
+      "fullTitle": "SD-JWT Tests dpp-vc 23. SD-JWT Credential With an Invalid Signature",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 525,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "24. SD-JWT Credential with an Invalid Media Type",
+      "fullTitle": "SD-JWT Tests dpp-vc 24. SD-JWT Credential with an Invalid Media Type",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 524,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "25. SD-JWT Presentation with an Invalid Media Type",
+      "fullTitle": "SD-JWT Tests dpp-vc 25. SD-JWT Presentation with an Invalid Media Type",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 518,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "26. SD-JWT Presentation with Invalid Credentials",
+      "fullTitle": "SD-JWT Tests dpp-vc 26. SD-JWT Presentation with Invalid Credentials",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 506,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "27. COSE Basic Credential Issuance",
+      "fullTitle": "COSE Tests dpp-vc 27. COSE Basic Credential Issuance",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 524,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "28. COSE Basic Presentation Issuance",
+      "fullTitle": "COSE Tests dpp-vc 28. COSE Basic Presentation Issuance",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 517,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "29. COSE Basic Credential Verification",
+      "fullTitle": "COSE Tests dpp-vc 29. COSE Basic Credential Verification",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 524,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "30. COSE Credential Verification Incorrect Encoding",
+      "fullTitle": "COSE Tests dpp-vc 30. COSE Credential Verification Incorrect Encoding",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 508,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "31. COSE Basic Presentation Verification",
+      "fullTitle": "COSE Tests dpp-vc 31. COSE Basic Presentation Verification",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 523,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "32. COSE Credential With an Invalid Signature",
+      "fullTitle": "COSE Tests dpp-vc 32. COSE Credential With an Invalid Signature",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 525,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "33. COSE Credential with an Invalid Media Type",
+      "fullTitle": "COSE Tests dpp-vc 33. COSE Credential with an Invalid Media Type",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 527,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "34. COSE Presentation with an Invalid Media Type",
+      "fullTitle": "COSE Tests dpp-vc 34. COSE Presentation with an Invalid Media Type",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 519,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "35. COSE Presentation with Invalid Credentials",
+      "fullTitle": "COSE Tests dpp-vc 35. COSE Presentation with Invalid Credentials",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 533,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    }
+  ],
+  "pending": [],
+  "failures": [],
+  "passes": [
+    {
+      "title": "1. JWT Basic Credential Issuance",
+      "fullTitle": "JOSE Tests dpp-vc 1. JWT Basic Credential Issuance",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 1271,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "2. JWT Credential Issuance with All Optional Fields",
+      "fullTitle": "JOSE Tests dpp-vc 2. JWT Credential Issuance with All Optional Fields",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 528,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "3. JWT Basic Presentation Issuance",
+      "fullTitle": "JOSE Tests dpp-vc 3. JWT Basic Presentation Issuance",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 543,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "4. JWT Complex Presentation Issuance",
+      "fullTitle": "JOSE Tests dpp-vc 4. JWT Complex Presentation Issuance",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 534,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "5. JWT Issuance with Unknown Extensions",
+      "fullTitle": "JOSE Tests dpp-vc 5. JWT Issuance with Unknown Extensions",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 529,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "6. JWT Basic Credential Verification",
+      "fullTitle": "JOSE Tests dpp-vc 6. JWT Basic Credential Verification",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 521,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "7. JWT Presentation Verification",
+      "fullTitle": "JOSE Tests dpp-vc 7. JWT Presentation Verification",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 540,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "8. JWT Issuer Match Verification",
+      "fullTitle": "JOSE Tests dpp-vc 8. JWT Issuer Match Verification",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 533,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "9. JWT Verification With Unknown Extensions",
+      "fullTitle": "JOSE Tests dpp-vc 9. JWT Verification With Unknown Extensions",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 533,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "10. JWT Unsecured Credential Verification",
+      "fullTitle": "JOSE Tests dpp-vc 10. JWT Unsecured Credential Verification",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 544,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "11. JWT Unsecured Presentation Verification",
+      "fullTitle": "JOSE Tests dpp-vc 11. JWT Unsecured Presentation Verification",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 521,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "12. JWT Credential with an Invalid Signature",
+      "fullTitle": "JOSE Tests dpp-vc 12. JWT Credential with an Invalid Signature",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 523,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "13. JWT Credential with an Invalid Media Type",
+      "fullTitle": "JOSE Tests dpp-vc 13. JWT Credential with an Invalid Media Type",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 520,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "14. JWT Presentation with an Invalid Media Type",
+      "fullTitle": "JOSE Tests dpp-vc 14. JWT Presentation with an Invalid Media Type",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 518,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "15. JWT Credential with vc and/or vp Claims",
+      "fullTitle": "JOSE Tests dpp-vc 15. JWT Credential with vc and/or vp Claims",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 526,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "16. JWT Presentation with Invalid Credential",
+      "fullTitle": "JOSE Tests dpp-vc 16. JWT Presentation with Invalid Credential",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 523,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "17. SD-JWT Basic Credential Issuance",
+      "fullTitle": "SD-JWT Tests dpp-vc 17. SD-JWT Basic Credential Issuance",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 530,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "18. SD-JWT Complex Credential Issuance",
+      "fullTitle": "SD-JWT Tests dpp-vc 18. SD-JWT Complex Credential Issuance",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 523,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "19. SD-JWT Presentation Issuance",
+      "fullTitle": "SD-JWT Tests dpp-vc 19. SD-JWT Presentation Issuance",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 517,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "20. SD-JWT Basic Credential Verification",
+      "fullTitle": "SD-JWT Tests dpp-vc 20. SD-JWT Basic Credential Verification",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 524,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "21. SD-JWT Complex Credential Verification",
+      "fullTitle": "SD-JWT Tests dpp-vc 21. SD-JWT Complex Credential Verification",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 520,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "22. SD-JWT Presentation Verification",
+      "fullTitle": "SD-JWT Tests dpp-vc 22. SD-JWT Presentation Verification",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 516,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "23. SD-JWT Credential With an Invalid Signature",
+      "fullTitle": "SD-JWT Tests dpp-vc 23. SD-JWT Credential With an Invalid Signature",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 525,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "24. SD-JWT Credential with an Invalid Media Type",
+      "fullTitle": "SD-JWT Tests dpp-vc 24. SD-JWT Credential with an Invalid Media Type",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 524,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "25. SD-JWT Presentation with an Invalid Media Type",
+      "fullTitle": "SD-JWT Tests dpp-vc 25. SD-JWT Presentation with an Invalid Media Type",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 518,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "26. SD-JWT Presentation with Invalid Credentials",
+      "fullTitle": "SD-JWT Tests dpp-vc 26. SD-JWT Presentation with Invalid Credentials",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 506,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "27. COSE Basic Credential Issuance",
+      "fullTitle": "COSE Tests dpp-vc 27. COSE Basic Credential Issuance",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 524,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "28. COSE Basic Presentation Issuance",
+      "fullTitle": "COSE Tests dpp-vc 28. COSE Basic Presentation Issuance",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 517,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "29. COSE Basic Credential Verification",
+      "fullTitle": "COSE Tests dpp-vc 29. COSE Basic Credential Verification",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 524,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "30. COSE Credential Verification Incorrect Encoding",
+      "fullTitle": "COSE Tests dpp-vc 30. COSE Credential Verification Incorrect Encoding",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 508,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "31. COSE Basic Presentation Verification",
+      "fullTitle": "COSE Tests dpp-vc 31. COSE Basic Presentation Verification",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 523,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "32. COSE Credential With an Invalid Signature",
+      "fullTitle": "COSE Tests dpp-vc 32. COSE Credential With an Invalid Signature",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 525,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "33. COSE Credential with an Invalid Media Type",
+      "fullTitle": "COSE Tests dpp-vc 33. COSE Credential with an Invalid Media Type",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 527,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "34. COSE Presentation with an Invalid Media Type",
+      "fullTitle": "COSE Tests dpp-vc 34. COSE Presentation with an Invalid Media Type",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 519,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    },
+    {
+      "title": "35. COSE Presentation with Invalid Credentials",
+      "fullTitle": "COSE Tests dpp-vc 35. COSE Presentation with Invalid Credentials",
+      "file": "/home/runner/work/dpp-interop/dpp-interop/target/vc-jose-cose-test-suite/tests/test-runner.js",
+      "duration": 533,
+      "currentRetry": 0,
+      "speed": "slow",
+      "err": {}
+    }
+  ]
+}
