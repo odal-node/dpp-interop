@@ -4,20 +4,27 @@ Each result is a folder, one per project, version and suite:
 
 ```text
 results/<project>/<version>/<suite>/
-  result.json   the record, validated against ../../../../schemas/result.schema.json
-  report.json   the suite's own report, as the run wrote it
-  verify.txt    what `gh attestation verify` accepted for the pushed digest, written from its JSON form
+  result.json           the record, validated against ../../../../schemas/result.schema.json
+  report.json           the suite's own report, as the run wrote it
+  verify.txt            what `gh attestation verify` accepted for the subject, written from its JSON form
+  implementation.json   for a suite that runs over documents: the documents the release produced
 ```
 
-For the first suite that is `results/dpp-core/<version>/vc-jose-cose/`.
+A result records what was run and attested: its subject. A suite that runs an image records the `image` by its digest. A suite that runs over documents records the `documents`, the file beside it, by its sha256. Each suite has one kind of subject:
+
+| Folder | Suite | Subject |
+| --- | --- | --- |
+| `vc-jose-cose` | [W3C VC-JOSE-COSE test suite](https://github.com/w3c/vc-jose-cose-test-suite) | the image |
+| `did` | [W3C DID test suite](https://github.com/w3c/did-test-suite) | the DID documents |
 
 A result states what was run and what happened. It restates no claim. Each `result.json` links to its project's standards register in its `register` member. Where a claim lives is set out under [Where claims live](../README.md#where-claims-live). This repository makes no claim yet.
 
 A result is added through a pull request, from the artifact a release run uploads, never edited by hand to change an outcome. `node scripts/validate-results.mjs` checks every result here against the schema and holds it to more than the schema can say:
 
 - it sits in the folder of the project, version and suite it records;
-- it names this repository's image, a run of this repository's workflows, the project's own repository, and the project's register under the release's tag;
-- its rows are the ones the `report.json` beside it counts, and its attestation output is the `verify.txt` beside it, byte for byte;
+- it records one subject, the kind its suite runs over;
+- it names this repository's image when its subject is an image, a run of this repository's workflows, the project's own repository, and the project's register under the release's tag;
+- its rows are the ones the `report.json` beside it counts, its attestation output is the `verify.txt` beside it, byte for byte, and the documents beside a documents result have the sha256 it records;
 - the attestation was accepted, no row failed, and its output is not empty.
 
 A pull request that adds or edits a result also runs `node scripts/registry-check.mjs` on it. The registry must serve the recorded digest under the version's tag, and that digest must carry the attestation the `Release` workflow made from `main`. The weekly canary asks the same of every result.

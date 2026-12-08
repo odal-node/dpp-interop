@@ -61,10 +61,10 @@ test('two results list the newest version first, with the expected table', () =>
   assert.equal(
     table,
     [
-      '| Project | Version | Suite | Rows | Image digest | Run date | Folder |',
+      '| Project | Version | Suite | Rows | Artifact | Run date | Folder |',
       '| --- | --- | --- | --- | --- | --- | --- |',
-      `| dpp-core | 0.25.0 | vc-jose-cose (\`${commit}\`) | 5/5 (skipped 2) | \`sha256:${'a'.repeat(12)}\` | 2026-01-02 | [results/dpp-core/0.25.0/vc-jose-cose](results/dpp-core/0.25.0/vc-jose-cose/) |`,
-      `| dpp-core | 0.9.0 | vc-jose-cose (\`${commit}\`) | 4/4 (skipped 2) | \`sha256:${'b'.repeat(12)}\` | 2025-11-03 | [results/dpp-core/0.9.0/vc-jose-cose](results/dpp-core/0.9.0/vc-jose-cose/) |`,
+      `| dpp-core | 0.25.0 | vc-jose-cose (\`${commit}\`) | 5/5 (skipped 2) | image \`sha256:${'a'.repeat(12)}\` | 2026-01-02 | [results/dpp-core/0.25.0/vc-jose-cose](results/dpp-core/0.25.0/vc-jose-cose/) |`,
+      `| dpp-core | 0.9.0 | vc-jose-cose (\`${commit}\`) | 4/4 (skipped 2) | image \`sha256:${'b'.repeat(12)}\` | 2025-11-03 | [results/dpp-core/0.9.0/vc-jose-cose](results/dpp-core/0.9.0/vc-jose-cose/) |`,
     ].join('\n'),
   );
 });
@@ -116,4 +116,13 @@ test('the repository README holds the table that results/ generates', () => {
   const repo = join(here, '..');
   const checked = run('--results', join(repo, 'results'), '--check', join(repo, 'README.md'));
   assert.equal(checked.status, 0, checked.stderr);
+});
+
+test('a DID result is tabled by the sha256 of its documents', () => {
+  const did = result('0.26.0');
+  delete did.image;
+  did.documents = {file: 'implementation.json', sha256: 'd'.repeat(64)};
+  did.suite.repository = 'https://github.com/w3c/did-test-suite';
+  const table = renderTable([{project: 'dpp-core', version: '0.26.0', suite: 'did', result: did}]);
+  assert.match(table.split('\n')[2], /\| did \(`fedcba987654`\) \| 5\/5 \(skipped 2\) \| documents `sha256:dddddddddddd` \| /);
 });
