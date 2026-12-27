@@ -15,12 +15,35 @@ Planned: suites run against released [dpp-engine](https://github.com/odal-node/d
 ## Results
 
 <!-- results:start -->
+### Is the signature sound?
+
+**A pass shows:** `dpp-vc` signs credentials and presentations in the forms the suite asks for (JOSE, SD-JWT and COSE), accepts the sound ones the suite gives it, and refuses those with a broken signature or the wrong media type.
+
+**It does not show:** That what a document says is true, or that a key belongs to whoever it names.
+
+Their tests, our release: someone else wrote each row and the verdict it expects.
+
 | Project | Version | Suite | Rows | Artifact | Run date | Folder |
 | --- | --- | --- | --- | --- | --- | --- |
 | dpp-core | 0.25.0 | vc-jose-cose (`cf4c93ddf7e1`) | 35/35 (skipped 0) | image `sha256:d0e7f453fe00` | 2026-12-07 | [results/dpp-core/0.25.0/vc-jose-cose](results/dpp-core/0.25.0/vc-jose-cose/) |
+
+### Who issued it?
+
+**A pass shows:** The DID documents `dpp-vc` writes have the properties, and are written out in the representations, that the suite checks.
+
+**It does not show:** Who is behind an identifier, or that one can be looked up: no DID resolution and no DID method is tested.
+
+Their tests, our release: someone else wrote each row and the verdict it expects.
+
+No result yet: [did](https://github.com/w3c/did-test-suite).
 <!-- results:end -->
 
-A result is a `result.json` that follows [`schemas/result.schema.json`](schemas/result.schema.json), kept with the suite's raw report under `results/<project>/<version>/<suite>/`. See [`results/README.md`](results/README.md).
+A result is a `result.json` that follows [`schemas/result.schema.json`](schemas/result.schema.json), kept with the suite's raw report under `results/<project>/<version>/<suite>/`. See [`results/README.md`](results/README.md). The questions are in [`results/segments.json`](results/segments.json), and the tables are generated from the results.
+
+Two kinds of check are kept apart, because a pass means less from the second:
+
+- **a suite** is other people's tests, each with the verdict it expects;
+- **a judge** is other people's program, reading documents that we chose. Its result says how many planted mistakes the program caught, and a judge that catches none is not recorded.
 
 ## Where claims live
 
@@ -74,12 +97,26 @@ gh attestation verify oci://ghcr.io/odal-node/vc-jose-cose-suite@<digest> \
 
 `<digest>` is the `image.digest` of the release's `results/dpp-core/<version>/vc-jose-cose/result.json`. Verify the digest, not a tag: a tag on GHCR can be moved, and a digest names the bytes. `--repo` alone accepts an attestation that any workflow of this repository made. The three flags after it accept only one that the `Release` workflow made, from `main`, on a GitHub-hosted runner.
 
+That command checks where the image came from. What the suite answered is signed too, as an [in-toto test result](https://github.com/in-toto/attestation/blob/main/spec/predicates/test-result.md) that names the suite's commit, the dpp-core release, each row that passed and the sha256 of the suite's report. To read it:
+
+```bash
+gh attestation verify oci://ghcr.io/odal-node/vc-jose-cose-suite@<digest> \
+  --repo odal-node/dpp-interop \
+  --signer-workflow odal-node/dpp-interop/.github/workflows/release.yml \
+  --source-ref refs/heads/main \
+  --deny-self-hosted-runners \
+  --predicate-type https://in-toto.io/attestation/test-result/v0.1 \
+  --format json --jq '.[].verificationResult.statement.predicate'
+```
+
+The signature says that this repository's workflow wrote that verdict. It does not make the verdict anyone else's. The dpp-core 0.25.0 image was published before verdicts were signed, and has none.
+
 The labels on the image name the dpp-core commit it was built from, and the commit of this repository whose recipe built it. See [`images/vc-jose-cose/README.md`](images/vc-jose-cose/README.md).
 
 ## How a result reaches this repository
 
 1. A maintainer runs the `Release` workflow by hand, with a dpp-core version and a suite. It refuses unless the tag `v<version>` is a commit on dpp-core's `main` whose `Cargo.toml` states that version.
-2. For the VC-JOSE-COSE suite, it builds the image from that commit, in a job where no code of the suite runs, then runs the suite against that image in another job. If dpp-core's checker accepts the run, the image that was built is pushed and attested. The push waits for a maintainer's approval in the `release` environment, which deploys from `main` only. `latest` moves only after GitHub has accepted the attestation. For the DID suite, it produces the DID documents from that commit where no code of the suite runs, runs the suite over them in another job, and, if dpp-core's checker accepts the run, attests the documents that were produced, after the same approval. Nothing is pushed.
+2. For the VC-JOSE-COSE suite, it builds the image from that commit, in a job where no code of the suite runs, then runs the suite against that image in another job. If dpp-core's checker accepts the run, the image that was built is pushed, and it is attested together with the verdict. The push waits for a maintainer's approval in the `release` environment, which deploys from `main` only. `latest` moves only after GitHub has accepted both attestations. For the DID suite, it produces the DID documents from that commit where no code of the suite runs, runs the suite over them in another job, and, if dpp-core's checker accepts the run, attests the documents that were produced and the verdict, after the same approval. Nothing is pushed.
 3. It uploads the `result.json`, the suite's raw report, the output of the attestation check and, for the DID suite, the documents, as one artifact, and opens an issue that lists what to do next.
 4. A person adds those files to `results/` in a pull request. The workflows hold no permission to write to the repository's contents.
 
@@ -88,7 +125,8 @@ A weekly `Canary` workflow runs the same procedures against dpp-core's `main`, b
 - every published image has a recorded result, and every dpp-core release has an image;
 - each version tag still names the digest its result records, and `latest` names the highest release;
 - each version's attestation is one that the `Release` workflow made from `main`, checked by digest;
-- the documents of each DID result still carry that workflow's attestation, checked by their sha256.
+- the documents of each DID result still carry that workflow's attestation, checked by their sha256;
+- the signed verdict of each result is still the one that its `result.json` and `report.json` make.
 
 A pull request that adds or edits a result is held to the registry in the same way.
 

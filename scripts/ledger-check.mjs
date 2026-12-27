@@ -19,7 +19,8 @@
 // The five are about the image, so they read the results that record one. A result
 // that records documents (the DID suite's) has no image and no registry: a sixth check
 // asks `gh attestation verify` whether the documents beside it still carry the release
-// workflow's attestation, by their sha256.
+// workflow's attestation, by their sha256. A seventh asks, for every result, whether
+// its verdict is still signed.
 //
 // While the image package does not exist, each check passes with a note, because
 // nothing has been published and nothing is owed, unless a result is recorded, which
@@ -32,7 +33,7 @@ import {readFileSync, writeFileSync} from 'node:fs';
 import {dirname, join, relative, sep} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {IMAGE_NAME as IMAGE} from './record-rules.mjs';
-import {verifyAttestation, verifyFileArgs} from './registry-check.mjs';
+import {verifyAttestation, verifyFileArgs, verifyVerdict} from './registry-check.mjs';
 import {findResults} from './validate-results.mjs';
 
 export const GRACE_DAYS = 7;
@@ -182,6 +183,15 @@ export function checkDocuments(dir, verify) {
   });
 }
 
+// The seventh check: each result's verdict is still signed. `verify(file, result)`
+// answers as verifyVerdict does.
+export function checkVerdicts(dir, verify) {
+  return (findResults(dir) ?? []).flatMap((file) => {
+    const signed = verify(file, JSON.parse(readFileSync(file, 'utf8')));
+    return signed.ok ? [] : [`${relative(dir, file).split(sep).join('/')}: its verdict is not signed by the release workflow: ${signed.detail}`];
+  });
+}
+
 // The verification of each digest that carries a version tag, under the release policy.
 function attestationsOf(published) {
   const digests = new Set(published.filter(({tags}) => tags.some((tag) => SEMVER.test(tag))).map(({digest}) => digest));
@@ -211,6 +221,7 @@ function main() {
       attestations: published === null ? null : attestationsOf(published),
     });
     outcome.problems.push(...checkDocuments(options.results, (path) => verifyAttestation(path, spawnSync, verifyFileArgs)));
+    outcome.problems.push(...checkVerdicts(options.results, verifyVerdict));
   } catch (error) {
     console.error(`ledger-check: ${error.message}`);
     process.exit(2);

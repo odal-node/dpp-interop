@@ -1,10 +1,12 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {mkdtempSync, readFileSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {ATTESTATION_POLICY, IMAGE_NAME} from './record-rules.mjs';
-import {checkRecorded, verifyArgs, verifyAttestation, verifyFileArgs} from './registry-check.mjs';
+import {ATTESTATION_POLICY, IMAGE_NAME, VERDICT_POLICY, VERDICT_TYPE} from './record-rules.mjs';
+import {checkRecorded, verifyArgs, verifyAttestation, verifyFileArgs, verifyVerdict} from './registry-check.mjs';
+import {verdictOf} from './verdict.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIGEST = `sha256:${'d'.repeat(64)}`;
@@ -16,6 +18,7 @@ const accepted = () => ({ok: true, detail: ''});
 test('a result whose tag names its digest and whose attestation verifies passes', () => {
   const asked = [];
   const problems = checkRecorded([entry()], {
+    verdict: accepted,
     lookup: (reference) => (asked.push(reference), {status: 'present', digest: DIGEST}),
     verify: (reference) => (asked.push(reference), {ok: true, detail: ''}),
   });
@@ -25,18 +28,18 @@ test('a result whose tag names its digest and whose attestation verifies passes'
 });
 
 test('a tag that names other bytes is refused', () => {
-  const problems = checkRecorded([entry()], {lookup: present(OTHER), verify: accepted});
+  const problems = checkRecorded([entry()], {verdict: accepted, lookup: present(OTHER), verify: accepted});
   assert.equal(problems.length, 1);
   assert.match(problems[0], /records sha256:d+, and .*:0\.26\.0 is sha256:e+/);
 });
 
 test('a tag the registry does not have is refused', () => {
-  const problems = checkRecorded([entry()], {lookup: () => ({status: 'absent'}), verify: accepted});
+  const problems = checkRecorded([entry()], {verdict: accepted, lookup: () => ({status: 'absent'}), verify: accepted});
   assert.match(problems[0], /the registry has no .*:0\.26\.0/);
 });
 
 test('an attestation the policy refuses is refused', () => {
-  const problems = checkRecorded([entry()], {lookup: present(DIGEST), verify: () => ({ok: false, detail: 'signer workflow did not match'})});
+  const problems = checkRecorded([entry()], {verdict: accepted, lookup: present(DIGEST), verify: () => ({ok: false, detail: 'signer workflow did not match'})});
   assert.equal(problems.length, 1);
   assert.match(problems[0], /not one the release workflow made from main: signer workflow did not match/);
 });
@@ -45,7 +48,7 @@ test('a registry that cannot be asked stops the check rather than passing it', (
   const lookup = () => {
     throw new Error('dial tcp: i/o timeout');
   };
-  assert.throws(() => checkRecorded([entry()], {lookup, verify: accepted}), /i\/o timeout/);
+  assert.throws(() => checkRecorded([entry()], {verdict: accepted, lookup, verify: accepted}), /i\/o timeout/);
 });
 
 test('gh is asked with every flag of the policy, and its exit status decides', () => {
@@ -73,22 +76,31 @@ const carries = (words, [flag, value]) => {
   return at >= 0 && (value === undefined || words[at + 1] === value);
 };
 
-// Two commands: the image's, by digest, and the DID documents', by file. Both are held
-// to the one policy, since both attestations are this workflow's.
-test('the release workflow verifies with exactly the policy, the image and the documents alike', () => {
+// Four commands: the image's, by digest, and the DID documents', by file, each for its
+// provenance and then for its verdict. All are held to the same flags, since every one
+// of these attestations is this workflow's.
+test('the release workflow verifies with exactly the policies, the image and the documents alike', () => {
   const commands = verifyCommands('.github/workflows/release.yml');
-  assert.equal(commands.length, 2);
-  assert.match(commands[0][3], /^oci:\/\//);
-  assert.match(commands[1][3], /implementation\.json$/);
-  for (const command of commands) {
-    for (const pair of ATTESTATION_POLICY) assert.ok(carries(command, pair), `release.yml lacks ${pair.join(' ')}`);
+  assert.equal(commands.length, 4);
+  for (const command of commands.slice(0, 2)) assert.match(command[3], /^oci:\/\//);
+  for (const command of commands.slice(2)) assert.match(command[3], /implementation\.json$/);
+  for (const [index, command] of commands.entries()) {
+    const policy = index % 2 === 0 ? ATTESTATION_POLICY : VERDICT_POLICY;
+    for (const pair of policy) assert.ok(carries(command, pair), `release.yml lacks ${pair.join(' ')}`);
     const flags = command.filter((word) => word.startsWith('--') && word !== '--format');
-    assert.deepEqual(flags.sort(), ATTESTATION_POLICY.map(([flag]) => flag).sort());
+    assert.deepEqual(flags.sort(), policy.map(([flag]) => flag).sort());
   }
 });
 
-// The READMEs leave out `--predicate-type`, whose default in `gh` is SLSA provenance v1,
-// the value the policy names, so that a reader's command is as short as it can be.
+// The type is written out in the workflow, where it is signed as well as verified.
+test('the release workflow signs a verdict of the type it verifies, for the image and for the documents', () => {
+  const text = readFileSync(join(root, '.github/workflows/release.yml'), 'utf8');
+  assert.deepEqual([...text.matchAll(/^ +predicate-type: (.*)$/gm)].map(([, type]) => type), [VERDICT_TYPE, VERDICT_TYPE]);
+});
+
+// For the provenance the READMEs leave out `--predicate-type`, whose default in `gh` is
+// SLSA provenance v1, the value the policy names, so that a reader's command is as short
+// as it can be. For the verdict they must name it.
 test('both READMEs tell a reader to verify by digest with the policy', () => {
   for (const file of ['README.md', 'images/vc-jose-cose/README.md']) {
     const commands = verifyCommands(file);
@@ -98,6 +110,7 @@ test('both READMEs tell a reader to verify by digest with the policy', () => {
       for (const pair of ATTESTATION_POLICY.filter(([flag]) => flag !== '--predicate-type')) {
         assert.ok(carries(words, pair), `${file} lacks ${pair.join(' ')}`);
       }
+      if (words.includes('--predicate-type')) assert.ok(carries(words, ['--predicate-type', VERDICT_TYPE]), `${file} asks for another type`);
     }
   }
 });
@@ -111,13 +124,55 @@ test('a documents result is verified by its file beside it, and the registry is 
   const lookup = () => {
     throw new Error('the registry must not be asked about a documents result');
   };
-  const accepted = checkRecorded([documents], {lookup, verify: () => ({ok: true}), verifyFile: (path) => (asked.push(path), {ok: true, detail: ''})});
+  const accepted = checkRecorded([documents], {verdict: () => ({ok: true, detail: ''}), lookup, verify: () => ({ok: true}), verifyFile: (path) => (asked.push(path), {ok: true, detail: ''})});
   assert.deepEqual(accepted, []);
   assert.deepEqual(asked, ['results/dpp-core/0.26.0/did/implementation.json']);
-  const refused = checkRecorded([documents], {lookup, verify: () => ({ok: true}), verifyFile: () => ({ok: false, detail: 'no attestation'})});
+  const refused = checkRecorded([documents], {verdict: () => ({ok: true, detail: ''}), lookup, verify: () => ({ok: true}), verifyFile: () => ({ok: false, detail: 'no attestation'})});
   assert.match(refused.join('\n'), /the attestation of implementation\.json \(sha256:e{64}\) is not one the release workflow made from main: no attestation/);
 });
 
 test('a file is verified with every flag of the policy', () => {
   assert.deepEqual(verifyFileArgs('x/implementation.json'), ['attestation', 'verify', 'x/implementation.json', ...ATTESTATION_POLICY.flat()]);
+});
+
+// A result's folder, with the report its verdict is made from.
+function folder(name) {
+  const dir = mkdtempSync(join(tmpdir(), 'registry-check-'));
+  const result = JSON.parse(readFileSync(join(root, 'scripts', 'fixtures', name), 'utf8'));
+  const report = result.documents === undefined
+    ? {passes: [{fullTitle: 'a row'}]}
+    : {testResults: [{assertionResults: [{status: 'passed', fullName: 'a row'}]}]};
+  writeFileSync(join(dir, 'report.json'), JSON.stringify(report));
+  return {file: join(dir, 'result.json'), dir, result, verdict: verdictOf(result, readFileSync(join(dir, 'report.json')))};
+}
+const signing = (predicate) => ({status: 0, stdout: JSON.stringify([{verificationResult: {statement: {predicate}}}]), stderr: ''});
+
+test("a result's verdict is asked for by its image or its documents, under the verdict's policy", () => {
+  for (const name of ['result.good.json', 'result.good-documents.json']) {
+    const {file, dir, result, verdict} = folder(name);
+    let args;
+    assert.deepEqual(verifyVerdict(file, result, (_, given) => ((args = given), signing(verdict))), {ok: true, detail: ''});
+    const subject = result.documents === undefined ? `oci://${IMAGE_NAME}@${result.image.digest}` : join(dir, 'implementation.json');
+    assert.deepEqual(args, ['attestation', 'verify', subject, ...VERDICT_POLICY.flat(), '--format', 'json']);
+  }
+});
+
+test('a result with another verdict signed, or none, is refused, and says which', () => {
+  const {file, result, verdict} = folder('result.good.json');
+  const other = verifyVerdict(file, result, () => signing({...verdict, passedTests: ['another row']}));
+  assert.equal(other.ok, false);
+  assert.match(other.detail, /not the one this result and its report make/);
+  const none = verifyVerdict(file, result, () => ({status: 1, stdout: '', stderr: 'HTTP 404: Not Found\n'}));
+  assert.deepEqual(none, {ok: false, detail: 'HTTP 404: Not Found'});
+  assert.throws(() => verifyVerdict(file, result, () => ({error: new Error('ENOENT')})), /cannot run gh/);
+  const problems = checkRecorded([{file, result}], {lookup: present(result.image.digest), verify: accepted, verdict: () => none});
+  assert.deepEqual(problems, [`${file}: its verdict is not signed by the release workflow: HTTP 404: Not Found`]);
+});
+
+test('a result recorded before verdicts were signed is asked for none', () => {
+  const file = join(root, 'results/dpp-core/0.25.0/vc-jose-cose/result.json');
+  const never = () => {
+    throw new Error('gh must not be asked');
+  };
+  assert.deepEqual(verifyVerdict(file, JSON.parse(readFileSync(file, 'utf8')), never), {ok: true, detail: ''});
 });

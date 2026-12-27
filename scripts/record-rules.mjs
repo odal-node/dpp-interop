@@ -23,6 +23,17 @@ export const SUBJECTS = {
   did: 'documents',
 };
 
+// What kind of check each one is. The two are never shown in one table, because a pass
+// means less from the second:
+//   suite  someone else's tests, with the verdict each one expects;
+//   judge  someone else's program, reading documents that we chose. It records how many
+//          planted mistakes the program caught (`planted`), since one that catches none
+//          proves nothing, and it runs over documents, which are kept beside the result.
+export const KINDS = {
+  'vc-jose-cose': 'suite',
+  did: 'suite',
+};
+
 // The folder of the suite whose repository is `repository`, or undefined.
 export const suiteFolder = (repository) => Object.keys(SUITES).find((folder) => SUITES[folder] === repository);
 
@@ -38,23 +49,41 @@ export const projectRepository = (project) => `https://github.com/odal-node/${pr
 export const registerFor = (project, version) =>
   `${projectRepository(project)}/blob/v${version}/${REGISTERS[project]}`;
 
-// The rows of a suite's own report: `ran` is the rows that ran, passed or failed. The
-// VC-JOSE-COSE suite writes a mocha JSON report, and a row is a test. The DID suite
-// writes a jest JSON report, and a row is an assertion, as the checker in dpp-core
-// counts them; any status but passed or failed did not run.
-export function countRows(report, suite) {
+// The rows of a suite's own report, as the report writes them. The VC-JOSE-COSE suite
+// writes a mocha JSON report, and a row is a test. The DID suite writes a jest JSON
+// report, and a row is an assertion, as the checker in dpp-core counts them; any status
+// but passed or failed did not run.
+function readRows(report, suite) {
   if (suite === 'vc-jose-cose') {
-    const passed = (report.passes ?? []).length;
-    const failed = (report.failures ?? []).length;
-    return {ran: passed + failed, passed, failed, skipped: (report.pending ?? []).length};
+    return {passed: report.passes ?? [], failed: report.failures ?? [], skipped: report.pending ?? []};
   }
   if (suite === 'did') {
-    const statuses = (report.testResults ?? []).flatMap((file) => (file.assertionResults ?? []).map((row) => row.status));
-    const passed = statuses.filter((status) => status === 'passed').length;
-    const failed = statuses.filter((status) => status === 'failed').length;
-    return {ran: passed + failed, passed, failed, skipped: statuses.length - passed - failed};
+    const rows = (report.testResults ?? []).flatMap((file) => file.assertionResults ?? []);
+    return {
+      passed: rows.filter((row) => row.status === 'passed'),
+      failed: rows.filter((row) => row.status === 'failed'),
+      skipped: rows.filter((row) => !['passed', 'failed'].includes(row.status)),
+    };
   }
   throw new Error(`no row count for the suite ${suite}`);
+}
+
+// How many rows there are: `ran` is the rows that ran, passed or failed.
+export function countRows(report, suite) {
+  const {passed, failed, skipped} = readRows(report, suite);
+  return {ran: passed.length + failed.length, passed: passed.length, failed: failed.length, skipped: skipped.length};
+}
+
+// The rows by the full name the report gives each, in its order. A row without a name
+// is refused, since a verdict that lists rows must be able to say which.
+const NAMES = {'vc-jose-cose': 'fullTitle', did: 'fullName'};
+export function rowNames(report, suite) {
+  const name = (row) => {
+    const value = row[NAMES[suite]];
+    if (typeof value !== 'string' || value === '') throw new Error(`a row of the report has no ${NAMES[suite]}`);
+    return value;
+  };
+  return Object.fromEntries(Object.entries(readRows(report, suite)).map(([verdict, rows]) => [verdict, rows.map(name)]));
 }
 
 // When the suite's run started, from its own report, or undefined when the report
@@ -74,20 +103,28 @@ export const PREDATES = {
     register: 'recorded when the register link pointed at main',
     'attestation-output':
       "its run's attestation check printed nothing: the text form of `gh attestation verify` prints only to a terminal, and the release workflow has kept the JSON form since",
+    verdict: 'its run signed where the image came from, and not yet what the suite answered',
   },
 };
 
 export const predates = (result, rule) => PREDATES[`${result.project}/${result.version}`]?.[rule] !== undefined;
 
-// The attestation a published image must carry: one that this repository's `Release`
-// workflow made, from `main`, on a GitHub-hosted runner, with SLSA build provenance as
-// its predicate. `--repo` alone would accept one that any workflow of this repository
-// made, from any branch. The release workflow's `verify` job and both READMEs give the
-// same flags, and a test holds them to this list.
-export const ATTESTATION_POLICY = [
+// The two attestations that the image or the documents of a release carry. Each is one
+// that this repository's `Release` workflow made, from `main`, on a GitHub-hosted
+// runner. `--repo` alone would accept one that any workflow of this repository made,
+// from any branch. The release workflow's verify jobs and the READMEs give the same
+// flags, and a test holds them to these lists.
+const policy = (predicateType) => [
   ['--repo', 'odal-node/dpp-interop'],
   ['--signer-workflow', 'odal-node/dpp-interop/.github/workflows/release.yml'],
   ['--source-ref', 'refs/heads/main'],
   ['--deny-self-hosted-runners'],
-  ['--predicate-type', 'https://slsa.dev/provenance/v1'],
+  ['--predicate-type', predicateType],
 ];
+
+// Where it came from: SLSA build provenance.
+export const ATTESTATION_POLICY = policy('https://slsa.dev/provenance/v1');
+
+// What the suite answered: an in-toto test result, which `verdict.mjs` writes.
+export const VERDICT_TYPE = 'https://in-toto.io/attestation/test-result/v0.1';
+export const VERDICT_POLICY = policy(VERDICT_TYPE);

@@ -227,3 +227,10 @@ jobs:
             --verify-output "$out/verify.txt" \
             --verified true
           node scripts/validate-results.mjs "$out/result.json"
+          # The verdict the release would sign, from the same report. Nothing signs it here.
+          node scripts/verdict.mjs \
+            --out "$RUNNER_TEMP/verdict.json" --suite did \
+            --project dpp-core --version 0.0.0 \
+            --source-commit "$(git -C core rev-parse HEAD)" --suite-commit "$SUITE_COMMIT" \
+            --run-url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
+            --report "$out/report.json"

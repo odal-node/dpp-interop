@@ -12,6 +12,8 @@
 //   - `rows.ran` is `rows.passed` plus `rows.failed`;
 //   - it records one subject, `image` or `documents`, the one its suite runs over
 //     (`SUBJECTS`);
+//   - a judge's result says how many planted mistakes it caught, and a suite's does not
+//     (`KINDS`);
 //   - `image.tag` is `version`, since the image is tagged with the release;
 //   - the result names this repository's image, a run of this repository's
 //     workflows, the project's own repository, a suite run here, and the project's
@@ -35,6 +37,7 @@ import {fileURLToPath, pathToFileURL} from 'node:url';
 import {
   countRows,
   IMAGE_NAME,
+  KINDS,
   predates,
   projectRepository,
   registerFor,
@@ -63,6 +66,13 @@ export function ledgerPlace(file) {
   return {project, version, suite};
 }
 
+// Problems with `planted`, by the kind of the check.
+export function checkPlanted(kind, planted) {
+  if (kind !== 'judge') return planted === undefined ? [] : ["/planted: is a judge's, and this check is a suite"];
+  if (planted === undefined) return ['/planted: required, since a judge that catches no planted mistake proves nothing'];
+  return planted.caught > planted.tried ? ['/planted: more were caught than were tried'] : [];
+}
+
 // Problems with `result`, from the schema and from the rules above that need only the
 // result. `file` is the path it was read from, used only to find where under
 // `results/` it sits.
@@ -81,6 +91,7 @@ export function checkResult(schema, result, file = '') {
   } else if (subject !== undefined && result[subject] === undefined) {
     problems.push(`/${subject}: required, since the ${folder} suite runs over ${subject === 'image' ? 'an image' : 'documents'}`);
   }
+  if (folder !== undefined) problems.push(...checkPlanted(KINDS[folder], result.planted));
   if (result.image !== undefined) {
     if (result.image.tag !== result.version) {
       problems.push('/image/tag: is not the version of the release');

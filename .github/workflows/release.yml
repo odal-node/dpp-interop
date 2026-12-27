@@ -5,6 +5,8 @@
 #   did           only if the run holds, attests the DID documents the release produced,
 #                 by their sha256. Nothing is pushed: the documents are recorded beside
 #                 the result.
+# Either way the image or the documents carry two attestations: where they came from
+# (build provenance), and what the suite answered (scripts/verdict.mjs).
 #
 # By hand only. A release of dpp-core happens first, in dpp-core, and is tagged there;
 # this workflow judges that tag. It never writes to this repository's contents: the
@@ -23,18 +25,19 @@
 #   check    runs the suite against the image `build` made. It runs the suite's npm
 #            packages and holds no write permission at all;
 #   publish  pushes the image `build` made, once `check` has passed it, and attests
-#            it. It runs no npm and no suite code;
-#   verify   asks GitHub whether the attestation holds, with read access only;
-#   latest   moves the `latest` tag, once `verify` has accepted the attestation;
+#            it and the verdict. It runs no npm and no suite code, and reads the
+#            suite's report only as data;
+#   verify   asks GitHub whether both attestations hold, with read access only;
+#   latest   moves the `latest` tag, once `verify` has accepted the attestations;
 #   record   writes the result and opens the issue, and holds `issues: write` alone.
 #
 # The DID suite's five follow the same split. `did-build` produces the documents where no
 # code of the suite runs; `did-check` runs the suite's npm packages over them with no write
 # permission; `did-attest`, in the `release` environment, attests the documents `did-build`
-# produced, never a copy that passed through `did-check`; `did-verify` asks GitHub whether
-# the attestation holds; `did-record` writes the result and opens the issue. The attestation
-# is this workflow's, so one policy (ATTESTATION_POLICY in scripts/record-rules.mjs) checks
-# both suites' attestations.
+# produced, never a copy that passed through `did-check`, and the verdict; `did-verify` asks
+# GitHub whether both attestations hold; `did-record` writes the result and opens the issue.
+# The attestations are this workflow's, so the same two policies (ATTESTATION_POLICY and
+# VERDICT_POLICY in scripts/record-rules.mjs) check both suites'.
 name: Release
 
 on:
@@ -223,6 +226,27 @@ jobs:
           name: built-image
           path: ${{ runner.temp }}/tested
 
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: suite-report
+          path: ${{ runner.temp }}/report
+
+      # Before the push, so that a report no verdict can be made from publishes nothing.
+      - name: Write the verdict
+        env:
+          PROJECT: ${{ inputs.project }}
+          VERSION: ${{ inputs.version }}
+          CORE_COMMIT: ${{ needs.build.outputs.core-commit }}
+          SUITE_COMMIT: ${{ needs.check.outputs.suite-commit }}
+        run: |
+          set -euo pipefail
+          node scripts/verdict.mjs \
+            --out "$RUNNER_TEMP/verdict.json" --suite vc-jose-cose \
+            --project "$PROJECT" --version "$VERSION" \
+            --source-commit "$CORE_COMMIT" --suite-commit "$SUITE_COMMIT" \
+            --run-url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
+            --report "$RUNNER_TEMP/report/report.json"
+
       # GHCR has no immutable tags, so this step is the only thing that keeps a version
       # tag from being overwritten. The tag is looked up first. Absent: the tested image
       # is pushed, and pulled back by digest to prove the registry holds what was
@@ -287,17 +311,27 @@ jobs:
           push-to-registry: true
           create-storage-record: false
 
+      - name: Attest the verdict
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          predicate-type: https://in-toto.io/attestation/test-result/v0.1
+          predicate-path: ${{ runner.temp }}/verdict.json
+          push-to-registry: true
+          create-storage-record: false
+
   verify:
-    name: GitHub accepts the attestation of the pushed digest
+    name: GitHub accepts the attestations of the pushed digest
     needs: [check, publish]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read # nothing is checked out; the default floor
       packages: read # read the image's manifest, which is private until the package is made public
-      attestations: read # fetch the attestation `gh attestation verify` checks
+      attestations: read # fetch the attestations `gh attestation verify` checks
     steps:
-      - name: Verify the attestation
+      - name: Verify the attestations
         env:
           DIGEST: ${{ needs.publish.outputs.digest }}
           GH_TOKEN: ${{ github.token }}
@@ -310,7 +344,7 @@ jobs:
           #
           # `--repo` alone accepts an attestation any workflow of this repository made,
           # from any branch. This accepts only one this workflow made, from main, on a
-          # GitHub-hosted runner, with SLSA build provenance as its predicate.
+          # GitHub-hosted runner: SLSA build provenance first, then the verdict.
           gh attestation verify "oci://${IMAGE}@${DIGEST}" \
             --repo "$GITHUB_REPOSITORY" \
             --signer-workflow "${GITHUB_REPOSITORY}/.github/workflows/release.yml" \
@@ -318,11 +352,20 @@ jobs:
             --deny-self-hosted-runners \
             --predicate-type https://slsa.dev/provenance/v1 \
             --format json > "$RUNNER_TEMP/verify.json"
+          gh attestation verify "oci://${IMAGE}@${DIGEST}" \
+            --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "${GITHUB_REPOSITORY}/.github/workflows/release.yml" \
+            --source-ref refs/heads/main \
+            --deny-self-hosted-runners \
+            --predicate-type https://in-toto.io/attestation/test-result/v0.1 \
+            --format json > "$RUNNER_TEMP/verify-verdict.json"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: attestation-check
-          path: ${{ runner.temp }}/verify.json
+          path: |
+            ${{ runner.temp }}/verify.json
+            ${{ runner.temp }}/verify-verdict.json
           if-no-files-found: error
           retention-days: 30
 
@@ -416,8 +459,11 @@ jobs:
           set -euo pipefail
           out="$RUNNER_TEMP/out"
           mkdir -p "$out"
-          node scripts/attestation-summary.mjs "$RUNNER_TEMP/in/attestation/verify.json" "$IMAGE" "$DIGEST" \
-            > "$RUNNER_TEMP/in/attestation/verify.txt"
+          {
+            node scripts/attestation-summary.mjs "$RUNNER_TEMP/in/attestation/verify.json" "$IMAGE" "$DIGEST"
+            echo
+            node scripts/attestation-summary.mjs "$RUNNER_TEMP/in/attestation/verify-verdict.json" "$IMAGE" "$DIGEST"
+          } > "$RUNNER_TEMP/in/attestation/verify.txt"
           cp "$RUNNER_TEMP/in/report/report.json" "$RUNNER_TEMP/in/attestation/verify.txt" "$out/"
           node scripts/build-result.mjs \
             --out "$out/result.json" --suite vc-jose-cose \
@@ -431,6 +477,7 @@ jobs:
             --verify-output "$RUNNER_TEMP/in/attestation/verify.txt" \
             --verified true
           node scripts/validate-results.mjs "$out/result.json"
+          node scripts/verdict.mjs --signed "$RUNNER_TEMP/in/attestation/verify-verdict.json" --result "$out/result.json"
 
       - name: Keep the result
         id: keep
@@ -583,10 +630,14 @@ jobs:
     # public, and it is the one step of a DID release a person signs off.
     environment: release
     permissions:
-      contents: read # nothing is checked out; the default floor
-      id-token: write # the attestation is signed with this workflow's identity
-      attestations: write # store the attestation
+      contents: read # read this repository, for its scripts
+      id-token: write # the attestations are signed with this workflow's identity
+      attestations: write # store the attestations
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       # From `did-build`, which ran no code of the suite. The copy `did-check` ran the suite
       # over is never what is attested.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -604,29 +655,58 @@ jobs:
             exit 1
           fi
 
+      # The report comes from the job that ran the suite's code, and is read only as data.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: did-report
+          path: ${{ runner.temp }}/report
+
+      - name: Write the verdict
+        env:
+          PROJECT: ${{ inputs.project }}
+          VERSION: ${{ inputs.version }}
+          CORE_COMMIT: ${{ needs.did-build.outputs.core-commit }}
+          SUITE_COMMIT: ${{ needs.did-check.outputs.suite-commit }}
+        run: |
+          set -euo pipefail
+          node scripts/verdict.mjs \
+            --out "$RUNNER_TEMP/verdict.json" --suite did \
+            --project "$PROJECT" --version "$VERSION" \
+            --source-commit "$CORE_COMMIT" --suite-commit "$SUITE_COMMIT" \
+            --run-url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
+            --report "$RUNNER_TEMP/report/did-report.json"
+
       - name: Attest the documents
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: ${{ runner.temp }}/documents/implementation.json
           create-storage-record: false
 
+      - name: Attest the verdict
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/documents/implementation.json
+          predicate-type: https://in-toto.io/attestation/test-result/v0.1
+          predicate-path: ${{ runner.temp }}/verdict.json
+          create-storage-record: false
+
   did-verify:
-    name: GitHub accepts the attestation of the documents
+    name: GitHub accepts the attestations of the documents
     needs: [did-build, did-attest]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read # nothing is checked out; the default floor
-      attestations: read # fetch the attestation `gh attestation verify` checks
+      attestations: read # fetch the attestations `gh attestation verify` checks
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: did-documents
           path: ${{ runner.temp }}/documents
 
-      # The policy `verify` applies to an image, here applied to the documents by the
+      # The policies `verify` applies to an image, here applied to the documents by the
       # sha256 of their bytes.
-      - name: Verify the attestation
+      - name: Verify the attestations
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -638,11 +718,20 @@ jobs:
             --deny-self-hosted-runners \
             --predicate-type https://slsa.dev/provenance/v1 \
             --format json > "$RUNNER_TEMP/verify.json"
+          gh attestation verify "$RUNNER_TEMP/documents/implementation.json" \
+            --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "${GITHUB_REPOSITORY}/.github/workflows/release.yml" \
+            --source-ref refs/heads/main \
+            --deny-self-hosted-runners \
+            --predicate-type https://in-toto.io/attestation/test-result/v0.1 \
+            --format json > "$RUNNER_TEMP/verify-verdict.json"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: did-attestation-check
-          path: ${{ runner.temp }}/verify.json
+          path: |
+            ${{ runner.temp }}/verify.json
+            ${{ runner.temp }}/verify-verdict.json
           if-no-files-found: error
           retention-days: 30
 
@@ -691,8 +780,11 @@ jobs:
           mkdir -p "$out"
           cp "$RUNNER_TEMP/in/documents/implementation.json" "$out/implementation.json"
           cp "$RUNNER_TEMP/in/report/did-report.json" "$out/report.json"
-          node scripts/attestation-summary.mjs "$RUNNER_TEMP/in/attestation/verify.json" implementation.json "sha256:${SHA256}" \
-            > "$out/verify.txt"
+          {
+            node scripts/attestation-summary.mjs "$RUNNER_TEMP/in/attestation/verify.json" implementation.json "sha256:${SHA256}"
+            echo
+            node scripts/attestation-summary.mjs "$RUNNER_TEMP/in/attestation/verify-verdict.json" implementation.json "sha256:${SHA256}"
+          } > "$out/verify.txt"
           node scripts/build-result.mjs \
             --out "$out/result.json" --suite did \
             --project "$PROJECT" --version "$VERSION" \
@@ -704,6 +796,7 @@ jobs:
             --verify-output "$out/verify.txt" \
             --verified true
           node scripts/validate-results.mjs "$out/result.json"
+          node scripts/verdict.mjs --signed "$RUNNER_TEMP/in/attestation/verify-verdict.json" --result "$out/result.json"
 
       - name: Keep the result
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

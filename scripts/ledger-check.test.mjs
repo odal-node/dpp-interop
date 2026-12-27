@@ -2,8 +2,9 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdirSync, mkdtempSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {join} from 'node:path';
-import {checkDocuments, compareVersions, evaluate} from './ledger-check.mjs';
+import {dirname, join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {checkDocuments, checkVerdicts, compareVersions, evaluate} from './ledger-check.mjs';
 
 const NOW = new Date('2026-12-31T00:00:00Z');
 const day = (n) => new Date(NOW - n * 86_400_000).toISOString();
@@ -126,4 +127,14 @@ test("a documents result's file must still carry the attestation, and an image r
   assert.deepEqual(asked, [join(dir, 'dpp-core/0.26.0/did/implementation.json')]);
   const refused = checkDocuments(dir, () => ({ok: false, detail: 'gone'}));
   assert.deepEqual(refused, [`dpp-core/0.26.0/did/result.json: its documents (sha256:${'f'.repeat(64)}) no longer carry the release workflow's attestation: gone`]);
+});
+
+test('each result is asked for its signed verdict, and one that is not signed is a finding', () => {
+  const results = join(dirname(fileURLToPath(import.meta.url)), '..', 'results');
+  const asked = [];
+  assert.deepEqual(checkVerdicts(results, (file, {version}) => (asked.push(version), {ok: true, detail: ''})), []);
+  assert.ok(asked.includes('0.25.0'));
+  const findings = checkVerdicts(results, () => ({ok: false, detail: 'none found'}));
+  assert.equal(findings.length, asked.length);
+  assert.ok(findings.includes('dpp-core/0.25.0/vc-jose-cose/result.json: its verdict is not signed by the release workflow: none found'));
 });

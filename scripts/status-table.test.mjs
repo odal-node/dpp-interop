@@ -5,7 +5,9 @@ import {mkdirSync, mkdtempSync, readFileSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {EMPTY, END, START, collect, renderTable} from './status-table.mjs';
+import {SUITES} from './record-rules.mjs';
+import {loadSegments} from './segments.mjs';
+import {END, START, collect, renderSegments} from './status-table.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const script = join(here, 'status-table.mjs');
@@ -37,29 +39,30 @@ function ledger(files) {
 
 const resultPath = (version) => `results/dpp-core/${version}/vc-jose-cose/result.json`;
 
-test('an empty ledger prints the one sentence', () => {
+test('with no result yet, every question is asked and each check is named as having none', () => {
   const root = ledger({'results/README.md': 'not a result'});
-  assert.equal(renderTable(collect(join(root, 'results'))), EMPTY);
-  assert.equal(EMPTY, 'No results yet. The first run follows the dpp-core 0.25.0 release.');
+  const body = renderSegments(collect(join(root, 'results')));
+  assert.equal(renderSegments(collect(join(root, 'nowhere'))), body);
+  for (const {question, shows, doesNotShow} of loadSegments()) {
+    for (const text of [`### ${question}`, shows, doesNotShow]) assert.ok(body.includes(text), text);
+  }
+  for (const [check, repository] of Object.entries(SUITES)) assert.ok(body.includes(`No result yet: [${check}](${repository}).`), check);
+  assert.ok(!body.includes('| --- |'), 'a table with no row');
   const printed = run('--results', join(root, 'results'));
   assert.equal(printed.status, 0, printed.stderr);
-  assert.equal(printed.stdout, `${EMPTY}\n`);
+  assert.equal(printed.stdout, `${body}\n`);
 });
 
-test('a results directory that does not exist is an empty ledger', () => {
-  const root = ledger({});
-  assert.equal(renderTable(collect(join(root, 'results'))), EMPTY);
-});
-
-test('two results list the newest version first, with the expected table', () => {
+test('two results list the newest version first, with the expected table, under their question', () => {
   const root = ledger({
     [resultPath('0.9.0')]: JSON.stringify(result('0.9.0', {passed: 4, digit: 'b', date: '2025-11-03T10:00:00Z'})),
     [resultPath('0.25.0')]: JSON.stringify(result('0.25.0')),
   });
-  const table = renderTable(collect(join(root, 'results')));
+  const body = renderSegments(collect(join(root, 'results')));
   const commit = 'fedcba987654';
+  const answer = body.slice(body.indexOf('### Is the signature sound?'), body.indexOf('### Who issued it?'));
   assert.equal(
-    table,
+    answer.slice(answer.indexOf('| Project')).trimEnd(),
     [
       '| Project | Version | Suite | Rows | Artifact | Run date | Folder |',
       '| --- | --- | --- | --- | --- | --- | --- |',
@@ -80,10 +83,10 @@ test('a result the validator refuses is not tabled', () => {
 
 test('--check passes on a README that holds the table, and fails on a stale one', () => {
   const root = ledger({[resultPath('0.25.0')]: JSON.stringify(result('0.25.0'))});
-  const table = renderTable(collect(join(root, 'results')));
+  const table = renderSegments(collect(join(root, 'results')));
   const current = `# Title\n\n## Results\n\n${START}\n${table}\n${END}\n\nAfter the table.\n`;
   writeFileSync(join(root, 'current.md'), current);
-  writeFileSync(join(root, 'stale.md'), current.replace(table, EMPTY));
+  writeFileSync(join(root, 'stale.md'), current.replace(table, 'an older table'));
 
   const passes = run('--results', join(root, 'results'), '--check', join(root, 'current.md'));
   assert.equal(passes.status, 0, passes.stderr);
@@ -123,6 +126,24 @@ test('a DID result is tabled by the sha256 of its documents', () => {
   delete did.image;
   did.documents = {file: 'implementation.json', sha256: 'd'.repeat(64)};
   did.suite.repository = 'https://github.com/w3c/did-test-suite';
-  const table = renderTable([{project: 'dpp-core', version: '0.26.0', suite: 'did', result: did}]);
-  assert.match(table.split('\n')[2], /\| did \(`fedcba987654`\) \| 5\/5 \(skipped 2\) \| documents `sha256:dddddddddddd` \| /);
+  const body = renderSegments([{project: 'dpp-core', version: '0.26.0', suite: 'did', result: did}]);
+  assert.match(body.slice(body.indexOf('### Who issued it?')), /\| did \(`fedcba987654`\) \| 5\/5 \(skipped 2\) \| documents `sha256:dddddddddddd` \| /);
+});
+
+test("a judge's results have their own table and say what they mean, apart from the suites'", () => {
+  const judged = result('0.26.0');
+  delete judged.image;
+  Object.assign(judged, {documents: {file: 'passports.json', sha256: 'c'.repeat(64)}, planted: {tried: 9, caught: 8}});
+  const segments = [{question: 'Q?', shows: 's', doesNotShow: 'd', checks: ['judge-a', 'vc-jose-cose']}];
+  const rows = [
+    {project: 'dpp-core', version: '0.26.0', suite: 'judge-a', result: judged},
+    {project: 'dpp-core', version: '0.26.0', suite: 'vc-jose-cose', result: result('0.26.0')},
+  ];
+  const blocks = renderSegments(rows, segments, {'judge-a': 'judge', 'vc-jose-cose': 'suite'}).split('\n\n');
+  assert.equal(blocks.length, 7);
+  assert.match(blocks[3], /^Their tests, our release/);
+  assert.ok(blocks[4].includes('| vc-jose-cose (') && !blocks[4].includes('judge-a') && !blocks[4].includes('Planted'));
+  assert.equal(blocks[5], 'Their program accepted our documents. We chose the documents.');
+  assert.match(blocks[6], /^\| Project \| Version \| Judge \| Rows \| Planted mistakes caught \| Artifact \|/);
+  assert.ok(blocks[6].includes('| judge-a (') && blocks[6].includes('| 8/9 |') && !blocks[6].includes('vc-jose-cose ('));
 });

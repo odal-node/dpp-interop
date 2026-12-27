@@ -37,6 +37,8 @@ gh attestation verify oci://ghcr.io/odal-node/vc-jose-cose-suite@<digest> \
 
 The attestation says that this repository's `Release` workflow built the digest. The image it covers is the one the suite was run against. The workflow builds the image in a job where no code of the suite runs, runs the suite against it in a second job, and pushes it from a third. The second and third load it and check its ID against the one the first built, and the pushed image is pulled back and compared by layers and configuration.
 
+A second attestation holds the suite's verdict. "Verify an image" in the [README](../../README.md) shows how to read it.
+
 ## Tags
 
 - A version tag is never overwritten. GHCR has no immutable tags, so the release workflow looks the tag up first and stops if it exists with a different image. The weekly canary checks that each version tag still names the digest its result records, so a push from anywhere else is seen.
