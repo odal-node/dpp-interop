@@ -4,7 +4,7 @@ import {mkdtempSync, readFileSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {ATTESTATION_POLICY, IMAGE_NAME, PREDATES, RECORDED_BEFORE_VERDICTS, VERDICT_POLICY, VERDICT_TYPE} from './record-rules.mjs';
+import {ATTESTATION_POLICY, IMAGE_NAME, PREDATES, RECORDED_BEFORE_VERDICTS, SUBJECTS, VERDICT_POLICY, VERDICT_TYPE} from './record-rules.mjs';
 import {checkImage, checkRecorded, verifyArgs, verifyAttestation, verifyFileArgs, verifyVerdict, verifyVerdictArgs} from './registry-check.mjs';
 import {verdictOf} from './verdict.mjs';
 
@@ -83,13 +83,25 @@ test('the release workflow verifies with exactly the policies, the image and the
   const commands = verifyCommands('.github/workflows/release.yml');
   assert.equal(commands.length, 4);
   for (const command of commands.slice(0, 2)) assert.match(command[3], /^oci:\/\//);
-  for (const command of commands.slice(2)) assert.match(command[3], /implementation\.json$/);
+  for (const command of commands.slice(2)) assert.match(command[3], /\/documents\/\$\{FILE\}$/);
   for (const [index, command] of commands.entries()) {
     const policy = index % 2 === 0 ? ATTESTATION_POLICY : VERDICT_POLICY;
     for (const pair of policy) assert.ok(carries(command, pair), `release.yml lacks ${pair.join(' ')}`);
     const flags = command.filter((word) => word.startsWith('--') && word !== '--format');
     assert.deepEqual(flags.sort(), policy.map(([flag]) => flag).sort());
   }
+});
+
+// One set of jobs serves every suite whose subject is documents, and names the file that
+// is attested once. The same name is what the attestation step and the verify step use.
+test('the release workflow attests and verifies one file, named by the suite', () => {
+  const text = readFileSync(join(root, '.github/workflows/release.yml'), 'utf8');
+  assert.equal(text.match(/^ +file: \$\{\{ inputs\.suite == 'did' && 'implementation\.json' \|\| 'documents\.json' \}\}$/gm)?.length, 1);
+  assert.equal(text.match(/^ +subject-path: \$\{\{ runner\.temp \}\}\/documents\/\$\{\{ needs\.documents-build\.outputs\.file \}\}$/gm)?.length, 2);
+  const offered = [...text.match(/^ +options:\n((?: +- .*\n)+) +default: vc-jose-cose/m)?.[1].matchAll(/- (.*)/g) ?? []].map(([, name]) => name);
+  assert.deepEqual(offered, Object.keys(SUBJECTS));
+  const served = text.match(/^    if: (inputs\.suite == 'did'.*)$/m)[1].match(/'[^']+'/g).map((name) => name.slice(1, -1));
+  assert.deepEqual(served, Object.keys(SUBJECTS).filter((suite) => SUBJECTS[suite] === 'documents'));
 });
 
 // The type is written out in the workflow, where it is signed as well as verified.

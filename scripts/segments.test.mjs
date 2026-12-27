@@ -23,6 +23,13 @@ test('a question with no check, asked twice, or without what a pass does not sho
   assert.match(checkSegments([segment({badge: 'x'})], ['a']).join(), /\/0\/badge: not a member/);
 });
 
+test('a question with a judge says how to check it without us, and only such a one', () => {
+  const kinds = {a: 'judge', b: 'suite'};
+  assert.match(checkSegments([segment()], ['a'], kinds).join(), /\/0\/checkItYourself: required/);
+  assert.deepEqual(checkSegments([segment({checkItYourself: 'there'})], ['a'], kinds), []);
+  assert.match(checkSegments([segment({checks: ['b'], checkItYourself: 'there'})], ['b'], kinds).join(), /is for a judge, and none is here/);
+});
+
 test('every check has a kind and a subject, and a judge runs over documents', () => {
   assert.deepEqual(Object.keys(KINDS).sort(), Object.keys(SUITES).sort());
   assert.deepEqual(Object.keys(SUBJECTS).sort(), Object.keys(SUITES).sort());

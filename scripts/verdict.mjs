@@ -27,10 +27,11 @@ import {readFileSync, writeFileSync} from 'node:fs';
 import {dirname, join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {isDeepStrictEqual} from 'node:util';
-import {countRows, projectRepository, rowNames, suiteFolder, SUITES} from './record-rules.mjs';
+import {countRows, judgeOf, projectRepository, rowNames, suiteFolder, SUITES} from './record-rules.mjs';
 
 // `configuration` names what decided the run: the suite, and the project's release,
-// whose checkout holds the checker, the harness and the pin of the suite. The format
+// whose checkout holds the checker, the harness and the pin of the suite. A judge adds
+// its rules and each of its programs, by their sha256. The format
 // has no member for the report, and none for rows that were skipped, so
 // `odalNodeReport` is an extension field, which the in-toto framework allows.
 export function buildVerdict({project, version, sourceCommit, suite, suiteCommit, runUrl, report}) {
@@ -38,18 +39,20 @@ export function buildVerdict({project, version, sourceCommit, suite, suiteCommit
   const parsed = JSON.parse(report.toString('utf8'));
   const rows = countRows(parsed, suite);
   if (rows.ran === 0) throw new Error('no row ran, so there is no verdict to sign');
+  const {judge, planted} = judgeOf(parsed, suite) ?? {};
   if (rows.failed > 0) throw new Error(`${rows.failed} row(s) failed, and only a run in which none failed is recorded`);
   return {
     result: 'PASSED',
     configuration: [
       {name: suite, uri: SUITES[suite], digest: {gitCommit: suiteCommit}},
       {name: `${project} ${version}`, uri: projectRepository(project), digest: {gitCommit: sourceCommit}},
+      ...(judge === undefined ? [] : [judge.rules, ...judge.programs].map(({name, version: release, sha256}) => ({name: `${name} ${release}`, digest: {sha256}}))),
     ],
     url: runUrl,
     passedTests: rowNames(parsed, suite).passed,
     warnedTests: [],
     failedTests: [],
-    odalNodeReport: {name: 'report.json', digest: {sha256: createHash('sha256').update(report).digest('hex')}, rows},
+    odalNodeReport: {name: 'report.json', digest: {sha256: createHash('sha256').update(report).digest('hex')}, rows, ...(planted === undefined ? {} : {planted})},
   };
 }
 

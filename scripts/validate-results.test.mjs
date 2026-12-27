@@ -1,11 +1,13 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
 import {mkdirSync, mkdtempSync, readFileSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {checkBeside, checkPlanted, checkResult, loadSchema} from './validate-results.mjs';
+import {buildResult} from './build-result.mjs';
+import {checkBeside, checkJudge, checkResult, loadSchema} from './validate-results.mjs';
 import {validate} from './validate.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -282,9 +284,58 @@ test('in the ledger, a DID result passes with its documents beside it, and fails
   assert.match(without.stderr, /implementation\.json: is not beside it/);
 });
 
-test("a judge's result says how many planted mistakes it caught", () => {
-  assert.deepEqual(checkPlanted('judge', {tried: 9, caught: 8}), []);
-  assert.match(checkPlanted('judge', undefined).join(), /\/planted: required/);
-  assert.match(checkPlanted('judge', {tried: 3, caught: 4}).join(), /more were caught than were tried/);
-  assert.deepEqual(checkPlanted('suite', undefined), []);
+test("a judge's result names its rules and programs, and says how many planted mistakes they caught", () => {
+  const judge = {rules: {}, programs: [{}]};
+  assert.deepEqual(checkJudge('judge', {judge, planted: {tried: 9, caught: 8}}), []);
+  assert.match(checkJudge('judge', {judge}).join(), /\/planted: required/);
+  assert.match(checkJudge('judge', {planted: {tried: 1, caught: 1}}).join(), /\/judge: required/);
+  assert.match(checkJudge('judge', {judge: {rules: {}, programs: []}, planted: {tried: 1, caught: 1}}).join(), /names no program/);
+  assert.match(checkJudge('judge', {judge, planted: {tried: 3, caught: 4}}).join(), /more were caught than were tried/);
+  assert.deepEqual(checkJudge('suite', {}), []);
+  assert.match(checkJudge('suite', {judge}).join(), /\/judge: is a judge's/);
+});
+
+// A battery result's folder: the list, the files it names and the report.
+function batteryFolder(change = () => {}) {
+  const root = mkdtempSync(join(tmpdir(), 'battery-result-'));
+  const dir = join(root, 'results', 'dpp-core', '0.26.0', 'battery');
+  mkdirSync(join(dir, 'documents'), {recursive: true});
+  const sha = (text) => createHash('sha256').update(text).digest('hex');
+  const list = `${JSON.stringify({documents: [{view: 'evb.pub', files: [{file: 'documents/evb-pub.nt', sha256: sha('a triple\n')}]}]})}\n`;
+  const report = {
+    startedAt: '2026-01-02T03:04:05Z',
+    rules: {name: 'r', publisher: 'p', version: '1.0.0', sha256: 'a'.repeat(64)},
+    programs: [{name: 'x', version: '1', sha256: 'b'.repeat(64)}],
+    rows: [{name: 'x: evb.pub', status: 'passed'}],
+    planted: [{name: 'x: m', caught: true}, {name: 'x: n', caught: false}],
+  };
+  const files = {'documents/evb-pub.nt': 'a triple\n', 'documents.json': list, 'report.json': JSON.stringify(report), 'verify.txt': 'ok\n'};
+  const result = buildResult({
+    project: 'dpp-core', version: '0.26.0', suite: 'battery', sourceCommit: 'c'.repeat(40), suiteCommit: 'd'.repeat(40),
+    runUrl: 'https://github.com/odal-node/dpp-interop/actions/runs/1', report, documents: {file: 'documents.json', bytes: Buffer.from(list)},
+    verified: true, verifyOutput: 'ok\n',
+  });
+  change({files, result});
+  for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text);
+  writeFileSync(join(dir, 'result.json'), JSON.stringify(result));
+  return run(join(dir, 'result.json'));
+}
+
+test('in the ledger, a battery result holds with every file its list names', () => {
+  const good = batteryFolder();
+  assert.equal(good.status, 0, good.stderr);
+});
+
+test('a battery result with a file edited, added or taken away, or that says more than its report, is refused', () => {
+  const refused = (change, reason) => {
+    const outcome = batteryFolder(change);
+    assert.equal(outcome.status, 1);
+    assert.match(outcome.stderr, reason);
+  };
+  refused(({files}) => (files['documents/evb-pub.nt'] = 'another triple\n'), /evb-pub\.nt: does not have the sha256/);
+  refused(({files}) => (files['documents/extra.nt'] = 'x'), /extra\.nt: is not named in documents\.json/);
+  refused(({files}) => delete files['documents/evb-pub.nt'], /evb-pub\.nt: is not beside documents\.json/);
+  refused(({result}) => (result.planted.caught = 2), /\/planted: is not what report\.json beside it says/);
+  refused(({result}) => (result.judge.rules.version = '2.0.0'), /\/judge: is not what report\.json beside it says/);
+  refused(({result}) => delete result.judge, /\/judge: required/);
 });

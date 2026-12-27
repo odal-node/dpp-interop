@@ -13,6 +13,18 @@ export const RUN_URL = /^https:\/\/github\.com\/odal-node\/dpp-interop\/actions\
 export const SUITES = {
   'vc-jose-cose': 'https://github.com/w3c/vc-jose-cose-test-suite',
   did: 'https://github.com/w3c/did-test-suite',
+  battery: 'https://github.com/ISAITB/shacl-validator',
+};
+
+// The program that judges the battery documents: the European Commission's own RDF
+// validator, as its Interoperability Test Bed publishes it. The digest is what is run,
+// the version is the tag it was published under, and the commit is that tag's in the
+// validator's repository. The three are moved together, by hand.
+export const VALIDATOR = {
+  name: 'isaitb/shacl-validator',
+  version: '1.14.0',
+  digest: 'sha256:9420d53d1c2030c7c05b1bf04fd4fe3e0271ccb95e5b13c3e3b11bf87592186e',
+  commit: 'c02447da827dbdc6f67e0be95dd699762a77e038',
 };
 
 // What a result of each suite records as the thing that was run, and attested. The
@@ -21,7 +33,11 @@ export const SUITES = {
 export const SUBJECTS = {
   'vc-jose-cose': 'image',
   did: 'documents',
+  battery: 'documents',
 };
+
+// The checks whose documents file names more files beside it, each by its sha256.
+export const LISTS_FILES = ['battery'];
 
 // What kind of check each one is. The two are never shown in one table, because a pass
 // means less from the second:
@@ -32,6 +48,7 @@ export const SUBJECTS = {
 export const KINDS = {
   'vc-jose-cose': 'suite',
   did: 'suite',
+  battery: 'judge',
 };
 
 // The folder of the suite whose repository is `repository`, or undefined.
@@ -52,7 +69,8 @@ export const registerFor = (project, version) =>
 // The rows of a suite's own report, as the report writes them. The VC-JOSE-COSE suite
 // writes a mocha JSON report, and a row is a test. The DID suite writes a jest JSON
 // report, and a row is an assertion, as the checker in dpp-core counts them; any status
-// but passed or failed did not run.
+// but passed or failed did not run. A judge's report is the one `battery-judge.mjs`
+// writes, and a row is one program's verdict on one document.
 function readRows(report, suite) {
   if (suite === 'vc-jose-cose') {
     return {passed: report.passes ?? [], failed: report.failures ?? [], skipped: report.pending ?? []};
@@ -63,6 +81,14 @@ function readRows(report, suite) {
       passed: rows.filter((row) => row.status === 'passed'),
       failed: rows.filter((row) => row.status === 'failed'),
       skipped: rows.filter((row) => !['passed', 'failed'].includes(row.status)),
+    };
+  }
+  if (KINDS[suite] === 'judge') {
+    const rows = report.rows ?? [];
+    return {
+      passed: rows.filter((row) => row.status === 'passed'),
+      failed: rows.filter((row) => row.status !== 'passed'),
+      skipped: [],
     };
   }
   throw new Error(`no row count for the suite ${suite}`);
@@ -76,7 +102,7 @@ export function countRows(report, suite) {
 
 // The rows by the full name the report gives each, in its order. A row without a name
 // is refused, since a verdict that lists rows must be able to say which.
-const NAMES = {'vc-jose-cose': 'fullTitle', did: 'fullName'};
+const NAMES = {'vc-jose-cose': 'fullTitle', did: 'fullName', battery: 'name'};
 export function rowNames(report, suite) {
   const name = (row) => {
     const value = row[NAMES[suite]];
@@ -86,11 +112,32 @@ export function rowNames(report, suite) {
   return Object.fromEntries(Object.entries(readRows(report, suite)).map(([verdict, rows]) => [verdict, rows.map(name)]));
 }
 
+// The planted mistakes a program is known to let through, by the name the report gives
+// them, each with the issue that tracks it. A mistake that gets through and is not here
+// fails the run, so a new gap needs an issue before a result can exist. One that is here
+// and is caught fails it too, so an entry goes when its gap does.
+export const KNOWN_GAPS = {
+  'json-schema-validator: no-content-specification-ids-restricted/ind-res1': 'https://github.com/odal-node/dpp-core/issues/859',
+};
+
+// What a judge's report says beside its rows: the programs that judged, the rules they
+// applied, and how many planted mistakes they were given and caught. Undefined for a
+// suite.
+export function judgeOf(report, suite) {
+  if (KINDS[suite] !== 'judge') return undefined;
+  const planted = report.planted ?? [];
+  return {
+    judge: {rules: report.rules, programs: report.programs},
+    planted: {tried: planted.length, caught: planted.filter(({caught}) => caught === true).length},
+  };
+}
+
 // When the suite's run started, from its own report, or undefined when the report
 // does not say.
 export function runStart(report, suite) {
   if (suite === 'vc-jose-cose') return report.stats?.start;
   if (suite === 'did') return report.startTime === undefined ? undefined : new Date(report.startTime).toISOString();
+  if (KINDS[suite] === 'judge') return report.startedAt;
   throw new Error(`no run start for the suite ${suite}`);
 }
 

@@ -12,8 +12,8 @@
 //   - `rows.ran` is `rows.passed` plus `rows.failed`;
 //   - it records one subject, `image` or `documents`, the one its suite runs over
 //     (`SUBJECTS`);
-//   - a judge's result says how many planted mistakes it caught, and a suite's does not
-//     (`KINDS`);
+//   - a judge's result names its rules and programs and says how many planted mistakes
+//     they caught, and a suite's does neither (`KINDS`);
 //   - `image.tag` is `version`, since the image is tagged with the release;
 //   - the result names this repository's image, a run of this repository's
 //     workflows, the project's own repository, a suite run here, and the project's
@@ -24,7 +24,9 @@
 //     release's folder;
 //   - the files beside it agree with it: the rows `report.json` counts are its rows,
 //     `verify.txt` is its attestation output, byte for byte, and the documents file
-//     of a documents result has the sha256 it records. Under `results/` each must be
+//     of a documents result has the sha256 it records, and so does each file it names in turn
+//     (`listed-files.mjs`). What a judge's result says of the judge is what its report
+//     says. Under `results/` each must be
 //     there. Elsewhere, as in the folder the release workflow writes, each is checked
 //     when it is there.
 // A result recorded before one of these rules existed is named with that rule in
@@ -34,10 +36,13 @@ import {createHash} from 'node:crypto';
 import {existsSync, readdirSync, readFileSync, statSync} from 'node:fs';
 import {dirname, join, resolve, sep} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
+import {isDeepStrictEqual} from 'node:util';
 import {
   countRows,
   IMAGE_NAME,
+  judgeOf,
   KINDS,
+  LISTS_FILES,
   predates,
   projectRepository,
   registerFor,
@@ -47,6 +52,7 @@ import {
   SUITES,
   suiteFolder,
 } from './record-rules.mjs';
+import {checkListed} from './listed-files.mjs';
 import {validate} from './validate.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -67,11 +73,17 @@ export function ledgerPlace(file) {
   return {project, version, suite};
 }
 
-// Problems with `planted`, by the kind of the check.
-export function checkPlanted(kind, planted) {
-  if (kind !== 'judge') return planted === undefined ? [] : ["/planted: is a judge's, and this check is a suite"];
-  if (planted === undefined) return ['/planted: required, since a judge that catches no planted mistake proves nothing'];
-  return planted.caught > planted.tried ? ['/planted: more were caught than were tried'] : [];
+// Problems with `judge` and `planted`, by the kind of the check.
+export function checkJudge(kind, {judge, planted}) {
+  if (kind !== 'judge') {
+    return Object.entries({judge, planted}).filter(([, member]) => member !== undefined).map(([name]) => `/${name}: is a judge's, and this check is a suite`);
+  }
+  const problems = [];
+  if (judge === undefined) problems.push('/judge: required, since a judge is nothing without its rules');
+  else if (judge.programs.length === 0) problems.push('/judge/programs: names no program');
+  if (planted === undefined) problems.push('/planted: required, since a judge that catches no planted mistake proves nothing');
+  else if (planted.caught > planted.tried) problems.push('/planted: more were caught than were tried');
+  return problems;
 }
 
 // Problems with `result`, from the schema and from the rules above that need only the
@@ -92,7 +104,7 @@ export function checkResult(schema, result, file = '') {
   } else if (subject !== undefined && result[subject] === undefined) {
     problems.push(`/${subject}: required, since the ${folder} suite runs over ${subject === 'image' ? 'an image' : 'documents'}`);
   }
-  if (folder !== undefined) problems.push(...checkPlanted(KINDS[folder], result.planted));
+  if (folder !== undefined) problems.push(...checkJudge(KINDS[folder], result));
   if (result.image !== undefined) {
     if (result.image.tag !== result.version) {
       problems.push('/image/tag: is not the version of the release');
@@ -134,8 +146,8 @@ export function checkResult(schema, result, file = '') {
 
 // Problems with the files beside a result. `beside` holds `report`, the parsed
 // `report.json`, `verify`, the text of `verify.txt`, and `documents`, the bytes of a
-// documents result's file, each undefined when the file is not there. `required`
-// says whether each must be.
+// documents result's file, each undefined when the file is not there, and `listed`, the
+// problems with the files that one names. `required` says whether each must be.
 export function checkBeside(result, beside, required) {
   const problems = [];
   const folder = suiteFolder(result.suite.repository);
@@ -147,6 +159,9 @@ export function checkBeside(result, beside, required) {
       if (counted[key] !== result.rows[key]) {
         problems.push(`/rows/${key}: is ${result.rows[key]}, and report.json beside it counts ${counted[key]}`);
       }
+    }
+    for (const [name, said] of Object.entries(judgeOf(beside.report, folder) ?? {})) {
+      if (!isDeepStrictEqual(said, result[name])) problems.push(`/${name}: is not what report.json beside it says`);
     }
     const start = runStart(beside.report, folder);
     if (start !== undefined && Math.floor(Date.parse(start) / 1000) !== Date.parse(result.run.date) / 1000) {
@@ -166,6 +181,7 @@ export function checkBeside(result, beside, required) {
       if (digest !== result.documents.sha256) {
         problems.push(`/documents/sha256: is ${result.documents.sha256}, and ${result.documents.file} beside it is ${digest}`);
       }
+      problems.push(...(beside.listed ?? []));
     }
   }
   return problems;
@@ -184,7 +200,8 @@ function readBeside(file, result) {
   const verify = existsSync(path('verify.txt')) ? readFileSync(path('verify.txt'), 'utf8') : undefined;
   const named = result.documents?.file;
   const documents = named !== undefined && existsSync(path(named)) ? readFileSync(path(named)) : undefined;
-  return {report, verify, documents};
+  const lists = documents !== undefined && LISTS_FILES.includes(suiteFolder(result.suite.repository));
+  return {report, verify, documents, listed: lists ? checkListed(dirname(file), named) : []};
 }
 
 export function findResults(path) {

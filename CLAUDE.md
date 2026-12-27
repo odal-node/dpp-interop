@@ -7,6 +7,9 @@ Guidance for Claude Code (claude.ai/code) in this repository. It adapts dpp-core
 A public, Apache-2.0 repository that runs Odal Node's released artifacts (dpp-core now, dpp-engine later) through test suites that other people wrote and own, and keeps a dated record of each result. Status: alpha, pre-production.
 
 - An adapter, which is code that calls a project's own API, lives in that project. The VC-JOSE-COSE harness, its checker `check-run.mjs`, its test, the feature manifest `localConfig.cjs` and the suite pin `SUITE_COMMIT` stay in dpp-core. This repository reads them from a dpp-core checkout at the commit being built. Never copy one in.
+- The judge of the battery documents, its engines, its expectations and the list of the Commission's files (`.github/oracle/battery-commission`) stay in dpp-core too, and are read from the checkout. The Commission's validator is pinned here (`VALIDATOR` in `scripts/record-rules.mjs`): move its version, digest and commit together, by hand.
+- A planted mistake that a program lets through needs an issue in the project it belongs to, and an entry in `KNOWN_GAPS` that names it. Never stop planting a mistake because it gets through.
+- The Commission's model is EUPL-1.2 and this repository is Apache-2.0. Read its files in a run, and commit none of them, nor its JSON-LD context inside a document.
 - Code that judges a release, or that a release publishes, lives here: the image recipe, the workflows, image publishing and attestations, results, and copies of what was submitted upstream.
 
 ## Think before changing

@@ -1,0 +1,48 @@
+name: Judge the battery documents of a dpp-core checkout
+description: >-
+  Judges the documents `battery-build` produced against the European Commission's battery
+  model, with dpp-core's own judge and with the Commission's validator, and holds the run
+  to every row passing and every planted mistake being caught.
+
+# One definition, used by pr.yml, release.yml and canary.yml. What it does is in
+# `scripts/battery-run.sh`. The Commission's validator is pulled by digest (`VALIDATOR` in
+# scripts/record-rules.mjs) and runs on a network with no way out. dpp-core's judge brings
+# its jars from Maven Central, each held to dpp-core's own list of hashes, so a job that
+# uses this never needs more than `contents: read`.
+inputs:
+  core-path:
+    description: Path of the dpp-core checkout, relative to the workspace.
+    required: true
+  built-path:
+    description: Absolute path of what `battery-build` produced.
+    required: true
+outputs:
+  report-path:
+    description: Absolute path of the report of both programs.
+    value: ${{ steps.run.outputs.report }}
+  suite-commit:
+    description: The commit of the Commission's validator that was run.
+    value: ${{ steps.run.outputs.commit }}
+
+runs:
+  using: composite
+  steps:
+    # The Java dpp-core runs its judge with, in its own workflow.
+    - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        distribution: temurin
+        java-version: "25"
+
+    - name: Judge the documents with both programs
+      id: run
+      shell: bash
+      env:
+        CORE_PATH: ${{ inputs.core-path }}
+        BUILT: ${{ inputs.built-path }}
+      run: |
+        set -euo pipefail
+        report="$GITHUB_WORKSPACE/target/battery-report.json"
+        rm -f "$report"
+        echo "commit=$(node scripts/suite-commit.mjs "$GITHUB_WORKSPACE/$CORE_PATH" battery)" >> "$GITHUB_OUTPUT"
+        bash scripts/battery-run.sh "$GITHUB_WORKSPACE/$CORE_PATH" "$BUILT" "$report"
+        echo "report=${report}" >> "$GITHUB_OUTPUT"

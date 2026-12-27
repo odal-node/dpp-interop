@@ -10,5 +10,12 @@
     "shows": "The DID documents `dpp-vc` writes have the properties, and are written out in the representations, that the suite checks.",
     "doesNotShow": "Who is behind an identifier, or that one can be looked up: no DID resolution and no DID method is tested.",
     "checks": ["did"]
+  },
+  {
+    "question": "Is the battery data in the EU's form?",
+    "shows": "The battery documents dpp-core makes fit the model the European Commission published for battery passports, its schemas and its shapes, for each kind of battery and each access level. Two programs say so, and each applies the shapes with an engine of its own.",
+    "doesNotShow": "That the values are true, that a passport holds everything the law asks for, or that the EU's registry would accept it. The model is published by the Commission and is not itself law.",
+    "checkItYourself": "take a `.nt` file from the `documents/` folder of a result to the [EU's Interoperability Test Bed](https://www.itb.ec.europa.eu/shacl/openepcis/upload), and choose the check that `documents.json` names for it in `testBed`. The Commission runs that machine. OpenEPCIS set this check up there and chose its files, and says that the publisher does not endorse that.",
+    "checks": ["battery"]
   }
 ]

@@ -133,17 +133,18 @@ test('a DID result is tabled by the sha256 of its documents', () => {
 test("a judge's results have their own table and say what they mean, apart from the suites'", () => {
   const judged = result('0.26.0');
   delete judged.image;
-  Object.assign(judged, {documents: {file: 'passports.json', sha256: 'c'.repeat(64)}, planted: {tried: 9, caught: 8}});
-  const segments = [{question: 'Q?', shows: 's', doesNotShow: 'd', checks: ['judge-a', 'vc-jose-cose']}];
+  Object.assign(judged, {documents: {file: 'passports.json', sha256: 'c'.repeat(64)}, planted: {tried: 9, caught: 8}, judge: {rules: {version: '1.0.0'}, programs: []}});
+  const segments = [{question: 'Q?', shows: 's', doesNotShow: 'd', checkItYourself: 'go there.', checks: ['judge-a', 'vc-jose-cose']}];
   const rows = [
     {project: 'dpp-core', version: '0.26.0', suite: 'judge-a', result: judged},
     {project: 'dpp-core', version: '0.26.0', suite: 'vc-jose-cose', result: result('0.26.0')},
   ];
   const blocks = renderSegments(rows, segments, {'judge-a': 'judge', 'vc-jose-cose': 'suite'}).split('\n\n');
-  assert.equal(blocks.length, 7);
+  assert.equal(blocks.length, 8);
+  assert.equal(blocks[7], '**Check it yourself:** go there.');
   assert.match(blocks[3], /^Their tests, our release/);
   assert.ok(blocks[4].includes('| vc-jose-cose (') && !blocks[4].includes('judge-a') && !blocks[4].includes('Planted'));
   assert.equal(blocks[5], 'Their program accepted our documents. We chose the documents.');
-  assert.match(blocks[6], /^\| Project \| Version \| Judge \| Rows \| Planted mistakes caught \| Artifact \|/);
-  assert.ok(blocks[6].includes('| judge-a (') && blocks[6].includes('| 8/9 |') && !blocks[6].includes('vc-jose-cose ('));
+  assert.match(blocks[6], /^\| Project \| Version \| Judge \| Rules \| Rows \| Planted mistakes caught \| Artifact \|/);
+  assert.ok(blocks[6].includes('| judge-a (') && blocks[6].includes('| 8/9 |') && blocks[6].includes('| release 1.0.0 |') && !blocks[6].includes('vc-jose-cose ('));
 });
