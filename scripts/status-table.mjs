@@ -70,10 +70,11 @@ const KIND_TEXT = {
   judge: {column: 'Judge', says: 'Their program accepted our documents. We chose the documents.'},
 };
 
-// One table of results of one kind. A judge's has one column more: the planted mistakes.
+// One table of results of one kind. A judge's says which rules were applied, and how
+// many planted mistakes were caught.
 function table(kind, rows) {
   const judge = kind === 'judge';
-  const columns = ['Project', 'Version', KIND_TEXT[kind].column, 'Rows', ...(judge ? ['Planted mistakes caught'] : []), 'Artifact', 'Run date', 'Folder'];
+  const columns = ['Project', 'Version', KIND_TEXT[kind].column, ...(judge ? ['Rules'] : []), 'Rows', ...(judge ? ['Planted mistakes caught'] : []), 'Artifact', 'Run date', 'Folder'];
   const line = (cells) => `| ${cells.join(' | ')} |`;
   return [
     line(columns),
@@ -90,6 +91,7 @@ function table(kind, rows) {
         project,
         version,
         `${suite} (\`${short(result.suite.commit)}\`)`,
+        ...(judge ? [`release ${result.judge.rules.version}`] : []),
         `${passed}/${ran} (skipped ${skipped})`,
         ...(judge ? [`${result.planted.caught}/${result.planted.tried}`] : []),
         artifact,
@@ -105,7 +107,7 @@ function table(kind, rows) {
 // yet is named, so an empty answer is not mistaken for a missing one.
 export function renderSegments(rows, segments = loadSegments(), kinds = KINDS) {
   return segments
-    .flatMap(({question, shows, doesNotShow, checks}) => {
+    .flatMap(({question, shows, doesNotShow, checkItYourself, checks}) => {
       const blocks = [`### ${question}`, `**A pass shows:** ${shows}`, `**It does not show:** ${doesNotShow}`];
       for (const kind of Object.keys(KIND_TEXT)) {
         const ofKind = checks.filter((check) => kinds[check] === kind);
@@ -116,6 +118,7 @@ export function renderSegments(rows, segments = loadSegments(), kinds = KINDS) {
         const waiting = ofKind.filter((check) => !recorded.some(({suite}) => suite === check));
         if (waiting.length > 0) blocks.push(`No result yet: ${waiting.map((check) => `[${check}](${SUITES[check]})`).join(', ')}.`);
       }
+      if (checkItYourself !== undefined) blocks.push(`**Check it yourself:** ${checkItYourself}`);
       return blocks;
     })
     .join('\n\n');

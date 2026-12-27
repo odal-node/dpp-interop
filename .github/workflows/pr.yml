@@ -238,3 +238,75 @@ jobs:
             --source-commit "$(git -C core rev-parse HEAD)" --suite-commit "$SUITE_COMMIT" \
             --run-url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
             --report "$out/report.json"
+
+  battery:
+    name: dpp-core's battery documents fit the Commission's model
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check out dpp-core
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: odal-node/dpp-core
+          ref: main
+          path: core
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+
+      # From the checkout, so that rustup reads the toolchain dpp-core pins.
+      - name: The converter's own tests
+        run: cd core && cargo test --locked --manifest-path ../tools/triples/Cargo.toml --target-dir ../target/triples
+
+      # Produced before any judge runs.
+      - name: Produce the battery documents
+        id: build
+        uses: ./.github/actions/battery-build # zizmor: ignore[self-repository] the `$/` form is newer than the actionlint and zizmor versions pinned in lint.yml
+        with:
+          core-path: core
+
+      # It fails when a document is refused, and when a planted mistake is let through.
+      - name: Judge them
+        id: run
+        uses: ./.github/actions/battery-run # zizmor: ignore[self-repository] the `$/` form is newer than the actionlint and zizmor versions pinned in lint.yml
+        with:
+          core-path: core
+          built-path: ${{ steps.build.outputs.built-path }}
+
+      # As for the DID suite: a result and a verdict are made from this report as the
+      # release would make them, and validated. Nothing is attested and nothing is kept.
+      - name: The report makes a valid record
+        env:
+          REPORT: ${{ steps.run.outputs.report-path }}
+          DOCUMENTS: ${{ steps.build.outputs.documents-path }}
+          SUITE_COMMIT: ${{ steps.run.outputs.suite-commit }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/record"
+          mkdir -p "$out"
+          cp -R "$DOCUMENTS/." "$out/"
+          cp "$REPORT" "$out/report.json"
+          echo "not attested: a pull request run attests nothing" > "$out/verify.txt"
+          node scripts/build-result.mjs \
+            --out "$out/result.json" --suite battery \
+            --project dpp-core --version 0.0.0 \
+            --source-commit "$(git -C core rev-parse HEAD)" \
+            --documents "$out/documents.json" \
+            --suite-commit "$SUITE_COMMIT" \
+            --run-url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
+            --report "$out/report.json" \
+            --verify-output "$out/verify.txt" \
+            --verified true
+          node scripts/validate-results.mjs "$out/result.json"
+          node scripts/verdict.mjs \
+            --out "$RUNNER_TEMP/verdict.json" --suite battery \
+            --project dpp-core --version 0.0.0 \
+            --source-commit "$(git -C core rev-parse HEAD)" --suite-commit "$SUITE_COMMIT" \
+            --run-url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
+            --report "$out/report.json"

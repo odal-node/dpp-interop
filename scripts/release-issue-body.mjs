@@ -1,9 +1,9 @@
 // The body of the issue that a release run opens so that its result is recorded.
 //
 //   node scripts/release-issue-body.mjs --project dpp-core --version 0.25.0 \
-//     --digest sha256:<64 hex> --run-url <url> --artifact <name> [--suite did]
+//     --digest sha256:<64 hex> --run-url <url> --artifact <name> [--suite did | battery]
 //
-// For the VC-JOSE-COSE suite, `--digest` is the image's. For the DID suite it is the
+// For the VC-JOSE-COSE suite, `--digest` is the image's. For the others it is the
 // sha256 of the documents the run attested, which a person verifies by file.
 //
 // Nothing writes a result into this repository from a workflow: no job holds
@@ -33,7 +33,20 @@ Artifact: \`${artifact}\` (the result, the documents, the suite's raw report and
 `;
 }
 
+export function batteryIssueBody({project, version, digest, runUrl, artifact}) {
+  return `The release run for ${project} ${version} had its battery documents judged by the European Commission's validator and by dpp-core's own judge, and attested the list of them as \`${digest}\`.
+
+Run: ${runUrl}
+Artifact: \`${artifact}\` (the result, the documents, the report of both programs and the attestation check)
+
+- [ ] Add the artifact's files through a pull request, to \`results/${project}/${version}/battery/\`.
+- [ ] Verify the attestation, from that folder: \`${verifyFileCommand('documents.json')}\`.
+- [ ] Follow "Check it yourself" in the README with one of the files, before the result is merged.
+`;
+}
+
 export function releaseIssueBody({project, version, digest, runUrl, artifact, suite = 'vc-jose-cose'}) {
+  if (suite === 'battery') return batteryIssueBody({project, version, digest, runUrl, artifact});
   if (suite === 'did') return didIssueBody({project, version, digest, runUrl, artifact});
   return `The release run for ${project} ${version} pushed \`${digest}\`.
 
@@ -53,7 +66,7 @@ function main() {
   for (let i = 0; i < args.length; i += 2) {
     const name = args[i]?.replace(/^--/, '');
     if (!['project', 'version', 'digest', 'run-url', 'artifact', 'suite'].includes(name) || args[i + 1] === undefined) {
-      console.error('usage: node scripts/release-issue-body.mjs --project P --version V --digest D --run-url U --artifact A [--suite vc-jose-cose | did]');
+      console.error('usage: node scripts/release-issue-body.mjs --project P --version V --digest D --run-url U --artifact A [--suite vc-jose-cose | did | battery]');
       process.exit(2);
     }
     options[name] = args[i + 1];
@@ -62,8 +75,8 @@ function main() {
     console.error('release-issue-body: --project, --version, --digest, --run-url and --artifact are required');
     process.exit(2);
   }
-  if (options.suite !== undefined && !['vc-jose-cose', 'did'].includes(options.suite)) {
-    console.error('release-issue-body: --suite is vc-jose-cose or did');
+  if (options.suite !== undefined && !['vc-jose-cose', 'did', 'battery'].includes(options.suite)) {
+    console.error('release-issue-body: --suite is vc-jose-cose, did or battery');
     process.exit(2);
   }
   process.stdout.write(releaseIssueBody({...options, runUrl: options['run-url']}));

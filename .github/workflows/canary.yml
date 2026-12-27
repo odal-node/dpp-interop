@@ -4,6 +4,7 @@
 #   suite   the shared procedure against dpp-core's `main`, so a change there that
 #           breaks the recipe or a row is seen before a release is cut;
 #   did-suite  the DID suite's procedure against dpp-core's `main`, for the same reason;
+#   battery    the same for the battery documents and their two judges;
 #   ledger  the published images, dpp-core's release tags and `results/` still agree:
 #           each version tag names the digest its result records, `latest` names
 #           the highest release, and each version carries the release attestation;
@@ -150,9 +151,45 @@ jobs:
           core-path: core
           documents: ${{ steps.build.outputs.documents-path }}
 
+  battery:
+    name: The battery judges against dpp-core's main
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check out dpp-core
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: odal-node/dpp-core
+          ref: main
+          path: core
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+
+      # Produced before any judge runs.
+      - name: Produce the battery documents
+        id: build
+        uses: ./.github/actions/battery-build # zizmor: ignore[self-repository] the `$/` form is newer than the actionlint and zizmor versions pinned in lint.yml
+        with:
+          core-path: core
+
+      # It fails when a document is refused, and when a planted mistake is let through.
+      - name: Judge them
+        id: run
+        uses: ./.github/actions/battery-run # zizmor: ignore[self-repository] the `$/` form is newer than the actionlint and zizmor versions pinned in lint.yml
+        with:
+          core-path: core
+          built-path: ${{ steps.build.outputs.built-path }}
+
   report:
     name: The tracking issue is opened, updated or closed
-    needs: [suite, did-suite, ledger]
+    needs: [suite, did-suite, battery, ledger]
     if: ${{ always() && !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -170,6 +207,7 @@ jobs:
         env:
           SUITE_RESULT: ${{ needs.suite.result }}
           DID_SUITE_RESULT: ${{ needs.did-suite.result }}
+          BATTERY_RESULT: ${{ needs.battery.result }}
           LEDGER_RESULT: ${{ needs.ledger.result }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -179,7 +217,7 @@ jobs:
           number="$(gh issue list --state open --search "\"${TRACKING_TITLE}\" in:title" --json number,title \
             | jq --arg t "$TRACKING_TITLE" '[.[] | select(.title == $t)][0].number // empty')"
 
-          if [ "$SUITE_RESULT" = success ] && [ "$DID_SUITE_RESULT" = success ] && [ "$LEDGER_RESULT" = success ]; then
+          if [ "$SUITE_RESULT" = success ] && [ "$DID_SUITE_RESULT" = success ] && [ "$BATTERY_RESULT" = success ] && [ "$LEDGER_RESULT" = success ]; then
             if [ -n "$number" ]; then
               gh issue close "$number" --comment "Every check passes again: ${run_url}"
             fi
@@ -191,6 +229,7 @@ jobs:
             echo
             echo "- Suite against dpp-core's main: ${SUITE_RESULT}"
             echo "- DID suite against dpp-core's main: ${DID_SUITE_RESULT}"
+            echo "- Battery judges against dpp-core's main: ${BATTERY_RESULT}"
             echo "- Ledger: ${LEDGER_RESULT}"
             if [ -s "$RUNNER_TEMP/findings/findings.md" ]; then
               echo

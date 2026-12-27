@@ -1,6 +1,6 @@
 // Reads the commit of a W3C test suite that a dpp-core checkout pins.
 //
-//   node scripts/suite-commit.mjs <dpp-core checkout> [vc-jose-cose | did]
+//   node scripts/suite-commit.mjs <dpp-core checkout> [vc-jose-cose | did | battery]
 //
 // dpp-core names each suite's commit in one place, the `SUITE_COMMIT` entry of the
 // `env` block of the workflow that runs it (`WORKFLOWS`; the VC-JOSE-COSE suite when no
@@ -8,11 +8,13 @@
 // the commit being built and keeps no copy of it, so the commit a run uses is the one
 // the release itself was held to. It prints the commit, and exits 1 with a reason when
 // the file is missing, names the entry zero or several times, or names something that
-// is not 40 lowercase hex digits.
+// is not 40 lowercase hex digits. The program that judges the battery documents is the
+// exception: dpp-core does not run it, so its commit is pinned here (`VALIDATOR`).
 
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {VALIDATOR} from './record-rules.mjs';
 
 export const WORKFLOWS = {
   'vc-jose-cose': '.github/workflows/vc-jose-cose-suite.yml',
@@ -32,9 +34,13 @@ export function readSuiteCommit(text) {
 
 function main() {
   const [core, suite = 'vc-jose-cose', ...rest] = process.argv.slice(2);
-  if (!core || WORKFLOWS[suite] === undefined || rest.length > 0) {
-    console.error(`usage: node scripts/suite-commit.mjs <dpp-core checkout> [${Object.keys(WORKFLOWS).join(' | ')}]`);
+  if (!core || (WORKFLOWS[suite] === undefined && suite !== 'battery') || rest.length > 0) {
+    console.error(`usage: node scripts/suite-commit.mjs <dpp-core checkout> [${[...Object.keys(WORKFLOWS), 'battery'].join(' | ')}]`);
     process.exit(2);
+  }
+  if (suite === 'battery') {
+    console.log(VALIDATOR.commit);
+    return;
   }
   const file = join(core, WORKFLOWS[suite]);
   let text;

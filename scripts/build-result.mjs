@@ -13,6 +13,9 @@
 //     --suite-commit <40 hex> --run-url <https://github.com/.../actions/runs/N> \
 //     --report report.json --verify-output verify.txt --verified true
 //
+//   node scripts/build-result.mjs --out result.json --suite battery \
+//     ... as for `did`, with `--documents documents.json`
+//
 // The suite decides the subject (`SUBJECTS`): an image, named by its digest, or the
 // documents the release produced, named by the file beside the result and its sha256.
 //
@@ -21,14 +24,15 @@
 // suite's run started, from that report. The disclosures say what the run left out:
 // for the VC-JOSE-COSE suite, which features the project's manifest declares `false`,
 // whose rows the suite therefore skipped; for the DID suite, that only its document
-// suites ran. A result states no claim, so there is no flag here that would let one in.
+// suites ran; for the battery judge, which release of the rules was applied, that the
+// batteries are made up, and each planted mistake a program let through. A result states no claim, so there is no flag here that would let one in.
 
 import {createHash} from 'node:crypto';
 import {readFileSync, writeFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {basename, resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {countRows, projectRepository, registerFor, runStart, SUBJECTS, SUITES} from './record-rules.mjs';
+import {countRows, judgeOf, KINDS, projectRepository, registerFor, runStart, SUBJECTS, SUITES} from './record-rules.mjs';
 import {checkResult, loadSchema} from './validate-results.mjs';
 
 export {countRows};
@@ -57,6 +61,22 @@ export function didDisclosures(skipped) {
   return statements;
 }
 
+// Releases of the Commission's battery model that were replaced, and what to say of a
+// result judged against one. It is the first thing such a result says.
+export const REPLACED = {
+  '1.0.0': 'The European Commission replaced this release of its model with release 2.0.0 on 18 December 2026.',
+};
+
+// What a judge's result must say before anybody reads its rows as more than they are.
+export function judgeDisclosures(report) {
+  const {name, publisher, version} = report.rules;
+  return [
+    `The rules are the ${publisher}'s "${name}", release ${version}, which dpp-core pins.${REPLACED[version] === undefined ? '' : ` ${REPLACED[version]}`}`,
+    'We chose the documents. They are of made-up batteries, one for each kind of battery and each access level.',
+    ...report.planted.filter(({caught}) => !caught).map(({name, issue}) => `One planted mistake was not caught: ${name}.${issue === undefined ? '' : ` It is tracked in ${issue}`}`),
+  ];
+}
+
 // `documents` is `{file, bytes}`: the file's name beside the result, and its bytes.
 export function buildResult({project, version, sourceCommit, suite = 'vc-jose-cose', imageName, digest, documents, suiteCommit, runUrl, report, manifest, verified, verifyOutput}) {
   if (SUITES[suite] === undefined) throw new Error(`${suite} is not a suite run here`);
@@ -65,6 +85,10 @@ export function buildResult({project, version, sourceCommit, suite = 'vc-jose-co
   const date = new Date(start);
   if (Number.isNaN(date.getTime())) throw new Error(`the run's start is not a date: ${start}`);
   const rows = countRows(report, suite);
+  const disclosures = () => {
+    if (KINDS[suite] === 'judge') return judgeDisclosures(report);
+    return suite === 'did' ? didDisclosures(rows.skipped) : disclosuresFor(manifest, rows.skipped);
+  };
   const subject =
     SUBJECTS[suite] === 'image'
       ? {image: {name: imageName, tag: version, digest}}
@@ -77,7 +101,8 @@ export function buildResult({project, version, sourceCommit, suite = 'vc-jose-co
     suite: {repository: SUITES[suite], commit: suiteCommit},
     run: {url: runUrl, date: date.toISOString().replace(/\.\d+Z$/, 'Z')},
     rows,
-    disclosures: suite === 'did' ? didDisclosures(rows.skipped) : disclosuresFor(manifest, rows.skipped),
+    ...judgeOf(report, suite),
+    disclosures: disclosures(),
     attestation: {verified, output: verifyOutput},
     register: registerFor(project, version),
   };

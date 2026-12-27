@@ -1,6 +1,6 @@
 # dpp-interop
 
-Odal Node's released libraries and node, run through test suites that other people wrote and own. Every result here is self-reported, reproducible from a pinned commit, and certifies nothing.
+Odal Node's released libraries and node, run through test suites and judged by programs that other people wrote and own. Every result here is self-reported, reproducible from a pinned commit, and certifies nothing.
 
 Status: alpha, pre-production.
 
@@ -9,6 +9,8 @@ Status: alpha, pre-production.
 The [W3C VC-JOSE-COSE test suite](https://github.com/w3c/vc-jose-cose-test-suite), against the `dpp-vc` harness image built from a [dpp-core](https://github.com/odal-node/dpp-core) release. The harness, the checker that holds a run to what dpp-core declares, the feature manifest and the pin of the suite commit all stay in dpp-core. This repository reads them from a dpp-core checkout at the commit being built, and holds none of them. What it holds is the image recipe, the workflows that run and publish a release, and the results.
 
 The [W3C DID test suite](https://github.com/w3c/did-test-suite), over the DID documents `dpp-vc`'s own builder produces from a dpp-core release. The suite's two test suites about documents run, `did-core-properties` and `did-production`, so no DID resolution and no DID method is tested. dpp-core's checker, which judges the run and keeps the suite's report, and the pin of the suite commit stay in dpp-core. No image is involved: the release run attests the documents themselves, and they are recorded beside the result. The first result follows dpp-core 0.26.0, the first release whose checker keeps the report.
+
+The [European Commission's validator](https://github.com/ISAITB/shacl-validator), over the battery documents a dpp-core release makes: one for each kind of battery in the Commission's model and each access level. It applies the shapes of the Commission's own release of that model. dpp-core's own judge reads the same documents and applies the Commission's JSON Schemas and the same shapes with other engines. That judge, its pinned engines and the list of the Commission's files stay in dpp-core. The validator, pinned by digest, and the script that makes the documents and the planted mistakes are here. The first result follows dpp-core 0.26.0.
 
 Planned: suites run against released [dpp-engine](https://github.com/odal-node/dpp-engine) images.
 
@@ -36,6 +38,18 @@ Their tests, our release: someone else wrote each row and the verdict it expects
 Their tests, our release: someone else wrote each row and the verdict it expects.
 
 No result yet: [did](https://github.com/w3c/did-test-suite).
+
+### Is the battery data in the EU's form?
+
+**A pass shows:** The battery documents dpp-core makes fit the model the European Commission published for battery passports, its schemas and its shapes, for each kind of battery and each access level. Two programs say so, and each applies the shapes with an engine of its own.
+
+**It does not show:** That the values are true, that a passport holds everything the law asks for, or that the EU's registry would accept it. The model is published by the Commission and is not itself law.
+
+Their program accepted our documents. We chose the documents.
+
+No result yet: [battery](https://github.com/ISAITB/shacl-validator).
+
+**Check it yourself:** take a `.nt` file from the `documents/` folder of a result to the [EU's Interoperability Test Bed](https://www.itb.ec.europa.eu/shacl/openepcis/upload), and choose the check that `documents.json` names for it in `testBed`. The Commission runs that machine. OpenEPCIS set this check up there and chose its files, and says that the publisher does not endorse that.
 <!-- results:end -->
 
 A result is a `result.json` that follows [`schemas/result.schema.json`](schemas/result.schema.json), kept with the suite's raw report under `results/<project>/<version>/<suite>/`. See [`results/README.md`](results/README.md). The questions are in [`results/segments.json`](results/segments.json), and the tables are generated from the results.
@@ -85,6 +99,15 @@ bash scripts/reproduce.sh ../dpp-core 0.25.0
 
 The scripts have their own tests: `node --test "scripts/**/*.test.mjs"`.
 
+The battery judges need Rust, Java 25, Maven, Docker and Node 24, on Linux:
+
+```bash
+bash scripts/battery-build.sh ../dpp-core target/battery
+bash scripts/battery-run.sh ../dpp-core target/battery target/battery-report.json
+```
+
+The first writes the documents and the planted mistakes. The second runs both programs over them, and prints how many documents they accepted, how many mistakes they caught and which they did not. A mistake that gets through has to be in `KNOWN_GAPS` in `scripts/record-rules.mjs`, with the issue that tracks it, or the run fails. Each run gives a passport a new identifier and time, so the files differ from the recorded ones and the verdict should not.
+
 ## Verify an image
 
 ```bash
@@ -116,16 +139,16 @@ The labels on the image name the dpp-core commit it was built from, and the comm
 ## How a result reaches this repository
 
 1. A maintainer runs the `Release` workflow by hand, with a dpp-core version and a suite. It refuses unless the tag `v<version>` is a commit on dpp-core's `main` whose `Cargo.toml` states that version.
-2. For the VC-JOSE-COSE suite, it builds the image from that commit, in a job where no code of the suite runs, then runs the suite against that image in another job. If dpp-core's checker accepts the run, the image that was built is pushed, and it is attested together with the verdict. The push waits for a maintainer's approval in the `release` environment, which deploys from `main` only. `latest` moves only after GitHub has accepted both attestations. For the DID suite, it produces the DID documents from that commit where no code of the suite runs, runs the suite over them in another job, and, if dpp-core's checker accepts the run, attests the documents that were produced and the verdict, after the same approval. Nothing is pushed.
-3. It uploads the `result.json`, the suite's raw report, the output of the attestation check and, for the DID suite, the documents, as one artifact, and opens an issue that lists what to do next.
+2. For the VC-JOSE-COSE suite, it builds the image from that commit, in a job where no code of the suite runs, then runs the suite against that image in another job. If dpp-core's checker accepts the run, the image that was built is pushed, and it is attested together with the verdict. The push waits for a maintainer's approval in the `release` environment, which deploys from `main` only. `latest` moves only after GitHub has accepted both attestations. For the DID suite, it produces the DID documents from that commit where no code of the suite runs, runs the suite over them in another job, and, if dpp-core's checker accepts the run, attests the documents that were produced and the verdict, after the same approval. Nothing is pushed. The battery documents take the same path, with two judges in place of the suite, and what is attested is `documents.json`, which names every document by its sha256.
+3. It uploads the `result.json`, the suite's raw report, the output of the attestation check and, when no image is involved, the documents, as one artifact, and opens an issue that lists what to do next.
 4. A person adds those files to `results/` in a pull request. The workflows hold no permission to write to the repository's contents.
 
-A weekly `Canary` workflow runs the same procedures against dpp-core's `main`, both suites. It also checks the registry against `results/`:
+A weekly `Canary` workflow runs the same procedures against dpp-core's `main`. It also checks the registry against `results/`:
 
 - every published image has a recorded result, and every dpp-core release has an image;
 - each version tag still names the digest its result records, and `latest` names the highest release;
 - each version's attestation is one that the `Release` workflow made from `main`, checked by digest;
-- the documents of each DID result still carry that workflow's attestation, checked by their sha256;
+- the documents of each DID or battery result still carry that workflow's attestation, checked by their sha256;
 - the signed verdict of each result is still the one that its `result.json` and `report.json` make.
 
 A pull request that adds or edits a result is held to the registry in the same way.

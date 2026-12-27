@@ -92,3 +92,24 @@ test('the command writes the verdict of a run, and accepts only the signed one o
   assert.equal(run('--signed', signed).status, 2);
   assert.equal(run('--out', out, '--signed', signed).status, 2);
 });
+
+test("a judge's verdict names its rules and each program by their sha256, and counts the planted mistakes", () => {
+  const report = {
+    startedAt: '2026-12-27T17:53:32Z',
+    rules: {name: 'The model', publisher: 'P', version: '1.0.0', sha256: 'a'.repeat(64)},
+    programs: [{name: 'one', version: '1.2', sha256: 'b'.repeat(64)}, {name: 'two', version: '3', sha256: 'c'.repeat(64)}],
+    rows: [{name: 'one: evb.pub', status: 'passed'}],
+    planted: [{name: 'one: m', caught: true}, {name: 'two: n', caught: false}],
+  };
+  const verdict = buildVerdict({
+    project: 'dpp-core', version: '0.26.0', sourceCommit: 'd'.repeat(40), suite: 'battery', suiteCommit: 'e'.repeat(40),
+    runUrl: 'https://github.com/odal-node/dpp-interop/actions/runs/1', report: Buffer.from(JSON.stringify(report)),
+  });
+  assert.deepEqual(verdict.configuration.slice(2), [
+    {name: 'The model 1.0.0', digest: {sha256: 'a'.repeat(64)}},
+    {name: 'one 1.2', digest: {sha256: 'b'.repeat(64)}},
+    {name: 'two 3', digest: {sha256: 'c'.repeat(64)}},
+  ]);
+  assert.deepEqual(verdict.passedTests, ['one: evb.pub']);
+  assert.deepEqual(verdict.odalNodeReport.planted, {tried: 2, caught: 1});
+});

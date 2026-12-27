@@ -6,7 +6,7 @@ import {mkdtempSync, readFileSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {buildResult, countRows, DID_DISCLOSURE, didDisclosures, disclosuresFor} from './build-result.mjs';
+import {buildResult, countRows, judgeDisclosures, DID_DISCLOSURE, didDisclosures, disclosuresFor} from './build-result.mjs';
 import {checkResult, loadSchema} from './validate-results.mjs';
 
 const script = join(dirname(fileURLToPath(import.meta.url)), 'build-result.mjs');
@@ -148,4 +148,35 @@ test('the command builds a DID result from the documents file, and refuses image
   const noSuite = spawnSync(process.execPath, args().filter((a, i, all) => a !== '--suite' && all[i - 1] !== '--suite'), {encoding: 'utf8'});
   assert.equal(noSuite.status, 2);
   assert.match(noSuite.stderr, /--suite is one of vc-jose-cose, did/);
+});
+
+// The report `battery-judge.mjs` writes, with one planted mistake that got through.
+const judgeReport = (version = '1.0.0') => ({
+  startedAt: '2026-12-27T17:53:32Z',
+  rules: {name: 'The model', publisher: 'European Commission', version, sha256: 'a'.repeat(64)},
+  programs: [{name: 'a program', version: '1.2', sha256: 'b'.repeat(64)}],
+  rows: [{name: 'a program: evb.pub', status: 'passed'}, {name: 'a program: ind.pub', status: 'failed'}, {name: 'a program: lmt.pub'}],
+  planted: [{name: 'a program: seen', caught: true}, {name: 'a program: missed', caught: false, issue: 'https://github.com/odal-node/dpp-core/issues/1'}],
+});
+
+test("a judge's rows either passed or failed, and a row that says neither failed", () => {
+  assert.deepEqual(countRows(judgeReport(), 'battery'), {ran: 3, passed: 1, failed: 2, skipped: 0});
+});
+
+test("a judge's result names its rules, its programs and each planted mistake that got through", () => {
+  const report = judgeReport();
+  report.rows = report.rows.slice(0, 1);
+  const result = buildResult(didInput({suite: 'battery', documents: {file: 'documents.json', bytes: Buffer.from('{}')}, report}));
+  assert.deepEqual(checkResult(loadSchema(), result), []);
+  assert.deepEqual(result.judge, {rules: report.rules, programs: report.programs});
+  assert.deepEqual(result.planted, {tried: 2, caught: 1});
+  assert.equal(result.run.date, report.startedAt);
+  assert.deepEqual(result.disclosures.slice(2), ['One planted mistake was not caught: a program: missed. It is tracked in https://github.com/odal-node/dpp-core/issues/1']);
+  assert.ok(!result.disclosures.some((line) => line.includes('a program: seen')));
+});
+
+test('the first thing said of a release of the rules that was replaced is that it was', () => {
+  assert.match(judgeDisclosures(judgeReport())[0], /release 1\.0\.0.*replaced this release of its model with release 2\.0\.0/);
+  assert.match(judgeDisclosures(judgeReport('2.0.0'))[0], /release 2\.0\.0/);
+  assert.doesNotMatch(judgeDisclosures(judgeReport('2.0.0'))[0], /replaced/);
 });

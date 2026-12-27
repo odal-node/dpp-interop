@@ -1,7 +1,8 @@
 version: 2
 
-# Actions only. Every pin is a full commit SHA with its version in a comment, and
-# Dependabot moves both. A release waits a week (`cooldown`) before it is proposed: a
+# Every pin of an action is a full commit SHA with its version in a comment, and
+# Dependabot moves both. The one other thing watched is the lockfile of `tools/triples`,
+# the program that writes the battery documents as N-Triples. A release waits a week (`cooldown`) before it is proposed: a
 # release that is malicious or broken is usually withdrawn within days, and nothing in
 # this repository needs to be first to adopt one. Security updates ignore the cooldown.
 #
@@ -10,6 +11,8 @@ version: 2
 #     A different base image is a different harness binary, and moving one is a
 #     deliberate edit with the tag and the digest changed together, and with dpp-core's
 #     toolchain pin as the guard (`scripts/toolchain-guard.mjs`);
+#   - the Commission's validator (`VALIDATOR` in `scripts/record-rules.mjs`), whose
+#     digest, version and commit are moved together. Another version is another judge;
 #   - the zizmor and actionlint releases in `lint.yml`, downloaded by URL and checked
 #     against a recorded SHA-256.
 updates:
@@ -27,3 +30,13 @@ updates:
     labels:
       - dependencies
       - ci
+
+  - package-ecosystem: cargo
+    directory: /tools/triples
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    labels:
+      - dependencies

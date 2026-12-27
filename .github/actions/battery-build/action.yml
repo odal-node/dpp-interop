@@ -1,0 +1,44 @@
+name: Produce the battery documents a dpp-core checkout makes
+description: >-
+  Produces, from a dpp-core checkout, the battery documents its own test corpus holds, as
+  dpp-core writes them and as N-Triples, with one file that names each by its sha256, and
+  the planted mistakes the judges must catch.
+
+# One definition, used by pr.yml, release.yml and canary.yml. What it does is in
+# `scripts/battery-build.sh`, which runs on a machine as well. No judge runs here:
+# `.github/actions/battery-run` does that, after it.
+#
+# Each run gives a passport a new identifier and time, so two runs produce different
+# bytes. What is attested is the bytes this run produced, and a rerun reproduces the
+# verdict.
+inputs:
+  core-path:
+    description: Path of the dpp-core checkout, relative to the workspace.
+    required: true
+outputs:
+  built-path:
+    description: Absolute path of what was built, the documents under `documents`.
+    value: ${{ steps.build.outputs.path }}
+  documents-path:
+    description: Absolute path of the documents, `documents.json` and the files it names.
+    value: ${{ steps.build.outputs.path }}/documents
+  sha256:
+    description: The sha256 of `documents.json`, in hex.
+    value: ${{ steps.build.outputs.sha256 }}
+
+runs:
+  using: composite
+  steps:
+    # No toolchain action: dpp-core's `rust-toolchain.toml` pins the channel, and rustup,
+    # already on the runner, selects it when cargo is invoked in the checkout.
+    - name: Produce the documents and the planted mistakes
+      id: build
+      shell: bash
+      env:
+        CORE_PATH: ${{ inputs.core-path }}
+      run: |
+        set -euo pipefail
+        out="$GITHUB_WORKSPACE/target/battery"
+        bash scripts/battery-build.sh "$GITHUB_WORKSPACE/$CORE_PATH" "$out"
+        echo "path=${out}" >> "$GITHUB_OUTPUT"
+        echo "sha256=$(sha256sum "$out/documents/documents.json" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
