@@ -55,18 +55,20 @@ export function verifyAttestation(reference, run = spawnSync, args = verifyArgs)
   return {ok: result.status === 0, detail};
 }
 
+// Whether `result`, read from `file`, was recorded before verdicts were signed and is
+// still, byte for byte, what was recorded then. Only such a result has no verdict to ask
+// for. An edited one is asked for its verdict, as any other is.
+export function isFromBeforeVerdicts(file, result) {
+  if (!predates(result, 'verdict')) return false;
+  const {files} = RECORDED_BEFORE_VERDICTS[`${result.project}/${result.version}`];
+  const sha256 = (name) => createHash('sha256').update(readFileSync(join(dirname(file), name))).digest('hex');
+  return Object.keys(files).every((name) => sha256(name) === files[name]);
+}
+
 // Whether what `result` records, read from `file`, carries that result's signed verdict.
-// Returns {ok, detail}, as verifyAttestation does. A result recorded before verdicts
-// were signed has none to ask for, as long as it is still the one that was recorded.
+// Returns {ok, detail}, as verifyAttestation does.
 export function verifyVerdict(file, result, run = spawnSync) {
-  if (predates(result, 'verdict')) {
-    const {files} = RECORDED_BEFORE_VERDICTS[`${result.project}/${result.version}`];
-    const sha256 = (name) => createHash('sha256').update(readFileSync(join(dirname(file), name))).digest('hex');
-    const edited = Object.keys(files).filter((name) => sha256(name) !== files[name]);
-    return edited.length === 0
-      ? {ok: true, detail: ''}
-      : {ok: false, detail: `it was recorded before verdicts were signed, and ${edited.join(' and ')} is not as it was recorded`};
-  }
+  if (isFromBeforeVerdicts(file, result)) return {ok: true, detail: ''};
   const verdict = verdictOf(result, readFileSync(join(dirname(file), 'report.json')));
   const subject = result.documents === undefined ? `oci://${IMAGE_NAME}@${result.image.digest}` : join(dirname(file), result.documents.file);
   const answer = run('gh', ['attestation', 'verify', subject, ...VERDICT_POLICY.flat(), '--format', 'json'], {encoding: 'utf8'});
@@ -143,7 +145,7 @@ function main() {
       return files.map((file) => ({file, result: JSON.parse(readFileSync(file, 'utf8'))}));
     });
     count = results.length;
-    excused = results.filter(({result}) => predates(result, 'verdict')).length;
+    excused = results.filter(({file, result}) => isFromBeforeVerdicts(file, result)).length;
     problems = checkRecorded(results, {
       lookup: registryLookup,
       verify: verifyAttestation,

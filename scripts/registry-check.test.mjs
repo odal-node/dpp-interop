@@ -186,9 +186,13 @@ test('a result recorded before verdicts were signed is excused only as it was re
       writeFileSync(join(dir, name), name === edited ? `${text} ` : text);
     }
     const file = join(dir, 'result.json');
-    const answer = verifyVerdict(file, JSON.parse(readFileSync(file, 'utf8')), () => signing({}));
-    assert.equal(answer.ok, false);
-    assert.match(answer.detail, new RegExp(`${edited.replace('.', '\\.')} is not as it was recorded`));
+    const result = JSON.parse(readFileSync(file, 'utf8'));
+    // It is asked for its verdict like any other result: without one it is refused, and
+    // with the one that it and its report make it passes.
+    assert.equal(verifyVerdict(file, result, () => ({status: 1, stdout: '', stderr: 'none'})).ok, false);
+    assert.equal(verifyVerdict(file, result, () => signing({})).ok, false);
+    const own = verdictOf(result, readFileSync(join(dir, 'report.json')));
+    assert.equal(verifyVerdict(file, result, () => signing(own)).ok, true);
   }
   assert.deepEqual(Object.keys(RECORDED_BEFORE_VERDICTS), Object.keys(PREDATES).filter((release) => PREDATES[release].verdict !== undefined));
 });
