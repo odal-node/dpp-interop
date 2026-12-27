@@ -157,6 +157,10 @@ A pull request that adds or edits a result is held to the registry in the same w
 
 Open an issue with the [result looks wrong](https://github.com/odal-node/dpp-interop/issues/new?template=result-looks-wrong.yml) template: the project, the version, the suite, the row, what you expected and your evidence. For a vulnerability in a workflow or an image, follow [`SECURITY.md`](SECURITY.md) instead.
 
+## Credits
+
+Every suite and judge here is other people's work. The organisation's [credits](https://github.com/odal-node/.github/blob/main/CREDITS.md) name them, and the people whose schemas, models and test vectors our repositories copy or read.
+
 ## Licence
 
 Apache-2.0. See [`LICENSE`](LICENSE).
