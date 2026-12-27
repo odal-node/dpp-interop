@@ -1,0 +1,14 @@
+[
+  {
+    "question": "Is the signature sound?",
+    "shows": "`dpp-vc` signs credentials and presentations in the forms the suite asks for (JOSE, SD-JWT and COSE), accepts the sound ones the suite gives it, and refuses those with a broken signature or the wrong media type.",
+    "doesNotShow": "That what a document says is true, or that a key belongs to whoever it names.",
+    "checks": ["vc-jose-cose"]
+  },
+  {
+    "question": "Who issued it?",
+    "shows": "The DID documents `dpp-vc` writes have the properties, and are written out in the representations, that the suite checks.",
+    "doesNotShow": "Who is behind an identifier, or that one can be looked up: no DID resolution and no DID method is tested.",
+    "checks": ["did"]
+  }
+]

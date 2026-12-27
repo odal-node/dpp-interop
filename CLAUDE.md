@@ -49,6 +49,8 @@ No claim is made here yet. Where a claim lives is decided, and the README's "Whe
   - A row in a suite owner's public report is never evidence.
 - **`CLAIMS.md` and the script that checks it come with the first claim.** Add neither before there is a claim to check.
 - A result says what was run and what happened, and links to its project's register.
+- **Two kinds of check, never in one table.** A suite is other people's tests. A judge is other people's program, reading documents that we chose, and its result says how many planted mistakes it caught. `KINDS` in `scripts/record-rules.mjs` names the kind of each check.
+- **Every check is under one question** in `results/segments.json`, with what a pass does not show. Do not list a question before a check that answers it runs here.
 - Allowed, about a result: "passed every row of the W3C VC-JOSE-COSE test suite at commit X for the features it implements".
 - Not allowed, about a result or a release: "conformant", "certified", "compliant", "W3C-approved". Do not add a badge or a mark. A claim names its class in the specification's own terms.
 - Do not state a row count that a script can read. The count comes from the suite's table and the features dpp-core declares.

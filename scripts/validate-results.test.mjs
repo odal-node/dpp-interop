@@ -5,7 +5,7 @@ import {mkdirSync, mkdtempSync, readFileSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {checkBeside, checkResult, loadSchema} from './validate-results.mjs';
+import {checkBeside, checkPlanted, checkResult, loadSchema} from './validate-results.mjs';
 import {validate} from './validate.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -56,6 +56,8 @@ const MUTATIONS = {
   "a source that is not the project's repository": [(r) => (r.source.repository = 'https://github.com/example/dpp-core'), /\/source\/repository: is https:\/\/github\.com\/example\/dpp-core/],
   'a suite that is not run here': [(r) => (r.suite.repository = 'https://github.com/example/suite'), /\/suite\/repository: .* is not a suite run here/],
   'a register under main': [(r) => (r.register = r.register.replace('/blob/v0.26.0/', '/blob/main/')), /\/register: .*blob\/main.* the register at the release's tag is .*blob\/v0\.26\.0/],
+  'planted mistakes in the result of a suite': [(r) => (r.planted = {tried: 3, caught: 3}), /\/planted: is a judge's, and this check is a suite/],
+  'a judge that caught no planted mistake': [(r) => (r.planted = {tried: 3, caught: 0}), /\/planted\/caught: 0 is below 1/],
   'an empty attestation output': [(r) => (r.attestation.output = ''), /\/attestation\/output: is empty/],
 };
 for (const [name, [mutate, message]] of Object.entries(MUTATIONS)) {
@@ -148,6 +150,9 @@ test('in the ledger, the report and verify.txt must be beside a result', () => {
 test('the rows are the ones the report beside the result counts', () => {
   const result = good();
   assert.deepEqual(checkBeside(result, {report: reportOf(result.rows), verify: result.attestation.output}, true), []);
+  const started = (start) => checkBeside(result, {report: {...reportOf(result.rows), stats: {start}}, verify: result.attestation.output}, true);
+  assert.deepEqual(started(result.run.date.replace('Z', '.686Z')), []);
+  assert.match(started('2020-01-01T00:00:00.000Z').join(), /\/run\/date: is .*, and report\.json beside it says the run started at 2020-01-01/);
   const problems = checkBeside(result, {report: reportOf({passed: 6, failed: 0, skipped: 1}), verify: result.attestation.output}, true);
   assert.match(problems.join('\n'), /\/rows\/passed: is 5, and report\.json beside it counts 6/);
   assert.match(problems.join('\n'), /\/rows\/skipped: is 2, and report\.json beside it counts 1/);
@@ -275,4 +280,11 @@ test('in the ledger, a DID result passes with its documents beside it, and fails
   const without = run(join(ledger(files), 'results'));
   assert.equal(without.status, 1);
   assert.match(without.stderr, /implementation\.json: is not beside it/);
+});
+
+test("a judge's result says how many planted mistakes it caught", () => {
+  assert.deepEqual(checkPlanted('judge', {tried: 9, caught: 8}), []);
+  assert.match(checkPlanted('judge', undefined).join(), /\/planted: required/);
+  assert.match(checkPlanted('judge', {tried: 3, caught: 4}).join(), /more were caught than were tried/);
+  assert.deepEqual(checkPlanted('suite', undefined), []);
 });

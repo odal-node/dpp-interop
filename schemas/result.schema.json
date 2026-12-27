@@ -77,6 +77,16 @@
         "skipped": {"type": "integer", "minimum": 0}
       }
     },
+    "planted": {
+      "description": "For a judge, which is someone else's program reading documents that we chose (`KINDS` in scripts/record-rules.mjs): how many documents with a planted mistake it was given, and how many it refused. A judge that catches none proves nothing, and its run is not recorded. A suite's result has no such member, because the suite brings its own bad cases.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tried", "caught"],
+      "properties": {
+        "tried": {"type": "integer", "minimum": 1},
+        "caught": {"type": "integer", "minimum": 1}
+      }
+    },
     "disclosures": {
       "description": "What the run did not cover or did differently from a full run of the suite, one plain statement each. Empty when there is nothing to say.",
       "type": "array",

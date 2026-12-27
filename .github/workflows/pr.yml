@@ -68,7 +68,9 @@ jobs:
   # A result names its image by digest, and the registry is where a reader pulls it from.
   # So a result that a pull request adds or edits is held to the registry here, and not
   # only by the weekly canary: its version tag names the digest it records, and that
-  # digest carries the attestation the release workflow made from main. A change that
+  # digest carries the attestation the release workflow made from main. A change to any
+  # file beside a result is a change to that result, since the signed verdict covers its
+  # report. A change that
   # touches no result passes without asking the registry anything.
   registry:
     name: A result added or edited here matches the registry
@@ -95,7 +97,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          mapfile -t changed < <(git diff --name-only --diff-filter=AM HEAD^1 HEAD -- results | grep '/result\.json$' || true)
+          mapfile -t changed < <(git diff --name-only --no-renames HEAD^1 HEAD -- results \
+            | sed -nE 's|^(results/[^/]+/[^/]+/[^/]+)/.*|\1/result.json|p' | sort -u \
+            | while read -r file; do if [ -f "$file" ]; then echo "$file"; fi; done)
           if [ "${#changed[@]}" -eq 0 ]; then
             echo "No result is added or edited here, so there is nothing to hold to the registry"
             exit 0
@@ -227,3 +231,10 @@ jobs:
             --verify-output "$out/verify.txt" \
             --verified true
           node scripts/validate-results.mjs "$out/result.json"
+          # The verdict the release would sign, from the same report. Nothing signs it here.
+          node scripts/verdict.mjs \
+            --out "$RUNNER_TEMP/verdict.json" --suite did \
+            --project dpp-core --version 0.0.0 \
+            --source-commit "$(git -C core rev-parse HEAD)" --suite-commit "$SUITE_COMMIT" \
+            --run-url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
+            --report "$out/report.json"
