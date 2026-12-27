@@ -4,8 +4,8 @@ import {mkdtempSync, readFileSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {ATTESTATION_POLICY, IMAGE_NAME, VERDICT_POLICY, VERDICT_TYPE} from './record-rules.mjs';
-import {checkRecorded, verifyArgs, verifyAttestation, verifyFileArgs, verifyVerdict} from './registry-check.mjs';
+import {ATTESTATION_POLICY, IMAGE_NAME, PREDATES, RECORDED_BEFORE_VERDICTS, VERDICT_POLICY, VERDICT_TYPE} from './record-rules.mjs';
+import {checkImage, checkRecorded, verifyArgs, verifyAttestation, verifyFileArgs, verifyVerdict, verifyVerdictArgs} from './registry-check.mjs';
 import {verdictOf} from './verdict.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -175,4 +175,35 @@ test('a result recorded before verdicts were signed is asked for none', () => {
     throw new Error('gh must not be asked');
   };
   assert.deepEqual(verifyVerdict(file, JSON.parse(readFileSync(file, 'utf8')), never), {ok: true, detail: ''});
+});
+
+test('a result recorded before verdicts were signed is excused only as it was recorded', () => {
+  const recorded = join(root, 'results/dpp-core/0.25.0/vc-jose-cose');
+  for (const edited of ['result.json', 'report.json']) {
+    const dir = mkdtempSync(join(tmpdir(), 'edited-'));
+    for (const name of ['result.json', 'report.json']) {
+      const text = readFileSync(join(recorded, name), 'utf8');
+      writeFileSync(join(dir, name), name === edited ? `${text} ` : text);
+    }
+    const file = join(dir, 'result.json');
+    const answer = verifyVerdict(file, JSON.parse(readFileSync(file, 'utf8')), () => signing({}));
+    assert.equal(answer.ok, false);
+    assert.match(answer.detail, new RegExp(`${edited.replace('.', '\\.')} is not as it was recorded`));
+  }
+  assert.deepEqual(Object.keys(RECORDED_BEFORE_VERDICTS), Object.keys(PREDATES).filter((release) => PREDATES[release].verdict !== undefined));
+});
+
+test('the image that is to be named latest needs both attestations, and says which it lacks', () => {
+  const digest = `sha256:${'1'.repeat(64)}`;
+  const reference = `${IMAGE_NAME}@${digest}`;
+  const asked = [];
+  const lacking = (type) => (_, args) => (asked.push(args), {status: args.includes(type) ? 1 : 0, stdout: '', stderr: 'none'});
+  assert.deepEqual(checkImage('dpp-core/0.26.0', digest, lacking('nothing')), []);
+  assert.deepEqual(asked, [verifyArgs(reference), verifyVerdictArgs(reference)]);
+  assert.match(checkImage('dpp-core/0.26.0', digest, lacking(VERDICT_TYPE)).join(), /has no signed verdict: none/);
+  assert.match(checkImage('dpp-core/0.26.0', digest, lacking('https://slsa.dev/provenance/v1')).join(), /has no build provenance/);
+  // The image from before verdicts were signed is excused, and another under its version is not.
+  const before = RECORDED_BEFORE_VERDICTS['dpp-core/0.25.0'].image;
+  assert.deepEqual(checkImage('dpp-core/0.25.0', before, lacking(VERDICT_TYPE)), []);
+  assert.equal(checkImage('dpp-core/0.25.0', digest, lacking(VERDICT_TYPE)).length, 1);
 });

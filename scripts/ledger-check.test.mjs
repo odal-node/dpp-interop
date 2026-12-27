@@ -137,4 +137,10 @@ test('each result is asked for its signed verdict, and one that is not signed is
   const findings = checkVerdicts(results, () => ({ok: false, detail: 'none found'}));
   assert.equal(findings.length, asked.length);
   assert.ok(findings.includes('dpp-core/0.25.0/vc-jose-cose/result.json: its verdict is not signed by the release workflow: none found'));
+  // One that cannot be checked is a finding, and the others are still looked at.
+  const failing = checkVerdicts(results, () => {
+    throw new Error('no such report');
+  });
+  assert.equal(failing.length, asked.length);
+  assert.ok(failing.includes('dpp-core/0.25.0/vc-jose-cose/result.json: its verdict could not be checked: no such report'));
 });

@@ -107,6 +107,19 @@ export const PREDATES = {
   },
 };
 
+// What was recorded before verdicts were signed, byte for byte: the image, and the files
+// of its result by their sha256. Such a release is excused from having a verdict only as
+// it was recorded, so another image or an edited file under its version is not.
+export const RECORDED_BEFORE_VERDICTS = {
+  'dpp-core/0.25.0': {
+    image: 'sha256:d0e7f453fe00d21aaf6a5578e2029dd544f67b87e744d409211e089690cfc5f5',
+    files: {
+      'result.json': '6c5d238729fe5e7d73dba909ebecea08f4e7ad7faa14a2a8aa66129d0f7683b1',
+      'report.json': '8098b4b0cb57f4f8e02868016c2f69eaf59e8ec6949c9f0cad0e4a13b3f72de6',
+    },
+  },
+};
+
 export const predates = (result, rule) => PREDATES[`${result.project}/${result.version}`]?.[rule] !== undefined;
 
 // The two attestations that the image or the documents of a release carry. Each is one

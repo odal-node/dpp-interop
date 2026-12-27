@@ -41,6 +41,7 @@ import {
   predates,
   projectRepository,
   registerFor,
+  runStart,
   RUN_URL,
   SUBJECTS,
   SUITES,
@@ -146,6 +147,10 @@ export function checkBeside(result, beside, required) {
       if (counted[key] !== result.rows[key]) {
         problems.push(`/rows/${key}: is ${result.rows[key]}, and report.json beside it counts ${counted[key]}`);
       }
+    }
+    const start = runStart(beside.report, folder);
+    if (start !== undefined && Math.floor(Date.parse(start) / 1000) !== Date.parse(result.run.date) / 1000) {
+      problems.push(`/run/date: is ${result.run.date}, and report.json beside it says the run started at ${start}`);
     }
   }
   if (beside.verify === undefined) {

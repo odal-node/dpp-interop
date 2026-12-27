@@ -187,8 +187,14 @@ export function checkDocuments(dir, verify) {
 // answers as verifyVerdict does.
 export function checkVerdicts(dir, verify) {
   return (findResults(dir) ?? []).flatMap((file) => {
-    const signed = verify(file, JSON.parse(readFileSync(file, 'utf8')));
-    return signed.ok ? [] : [`${relative(dir, file).split(sep).join('/')}: its verdict is not signed by the release workflow: ${signed.detail}`];
+    const name = relative(dir, file).split(sep).join('/');
+    // One that cannot be checked is a finding of its own, and hides none of the others.
+    try {
+      const signed = verify(file, JSON.parse(readFileSync(file, 'utf8')));
+      return signed.ok ? [] : [`${name}: its verdict is not signed by the release workflow: ${signed.detail}`];
+    } catch (error) {
+      return [`${name}: its verdict could not be checked: ${error.message}`];
+    }
   });
 }
 

@@ -2,6 +2,7 @@
 // carries the attestation the release workflow made.
 //
 //   node scripts/registry-check.mjs <result.json | directory>...
+//   node scripts/registry-check.mjs --image <project>/<version> <sha256:digest>
 //
 // For each image result: the image's version tag resolves to the digest the result
 // records, and `gh attestation verify` accepts that digest under ATTESTATION_POLICY
@@ -13,6 +14,10 @@
 // Each result's image or documents must also carry the signed verdict of that result:
 // the one `verdict.mjs` makes from the result and the report beside it.
 //
+// The second form asks only whether one image carries both attestations, the build
+// provenance and a signed verdict. The release workflow runs it on the image it is about
+// to call `latest`, which need not be the one that run published.
+//
 // Exit status:  0  every result agrees with the registry;
 //               1  one does not, and what differs is printed;
 //               2  the registry or GitHub could not be asked, which is not agreement.
@@ -22,16 +27,20 @@
 // verdict check on every result.
 
 import {spawnSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {dirname, join} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {ATTESTATION_POLICY, IMAGE_NAME, predates, VERDICT_POLICY} from './record-rules.mjs';
+import {ATTESTATION_POLICY, IMAGE_NAME, predates, RECORDED_BEFORE_VERDICTS, VERDICT_POLICY} from './record-rules.mjs';
 import {lookup as registryLookup} from './registry-digest.mjs';
 import {findResults} from './validate-results.mjs';
 import {isSigned, verdictOf} from './verdict.mjs';
 
 // The `gh` arguments that verify `reference`, an image by digest, under the policy.
 export const verifyArgs = (reference) => ['attestation', 'verify', `oci://${reference}`, ...ATTESTATION_POLICY.flat()];
+
+// The same under the policy of the signed verdict.
+export const verifyVerdictArgs = (reference) => ['attestation', 'verify', `oci://${reference}`, ...VERDICT_POLICY.flat()];
 
 // The same for a file, verified by the sha256 of its bytes.
 export const verifyFileArgs = (path) => ['attestation', 'verify', path, ...ATTESTATION_POLICY.flat()];
@@ -48,9 +57,16 @@ export function verifyAttestation(reference, run = spawnSync, args = verifyArgs)
 
 // Whether what `result` records, read from `file`, carries that result's signed verdict.
 // Returns {ok, detail}, as verifyAttestation does. A result recorded before verdicts
-// were signed has none to ask for.
+// were signed has none to ask for, as long as it is still the one that was recorded.
 export function verifyVerdict(file, result, run = spawnSync) {
-  if (predates(result, 'verdict')) return {ok: true, detail: ''};
+  if (predates(result, 'verdict')) {
+    const {files} = RECORDED_BEFORE_VERDICTS[`${result.project}/${result.version}`];
+    const sha256 = (name) => createHash('sha256').update(readFileSync(join(dirname(file), name))).digest('hex');
+    const edited = Object.keys(files).filter((name) => sha256(name) !== files[name]);
+    return edited.length === 0
+      ? {ok: true, detail: ''}
+      : {ok: false, detail: `it was recorded before verdicts were signed, and ${edited.join(' and ')} is not as it was recorded`};
+  }
   const verdict = verdictOf(result, readFileSync(join(dirname(file), 'report.json')));
   const subject = result.documents === undefined ? `oci://${IMAGE_NAME}@${result.image.digest}` : join(dirname(file), result.documents.file);
   const answer = run('gh', ['attestation', 'verify', subject, ...VERDICT_POLICY.flat(), '--format', 'json'], {encoding: 'utf8'});
@@ -59,6 +75,17 @@ export function verifyVerdict(file, result, run = spawnSync) {
   return isSigned(JSON.parse(answer.stdout), verdict)
     ? {ok: true, detail: ''}
     : {ok: false, detail: 'a verdict is signed, and it is not the one this result and its report make'};
+}
+
+// Problems with the attestations of one image: its provenance and its signed verdict. The
+// image of a release recorded before verdicts were signed is excused from the second.
+export function checkImage(release, digest, run = spawnSync) {
+  const reference = `${IMAGE_NAME}@${digest}`;
+  const provenance = verifyAttestation(reference, run);
+  const problems = provenance.ok ? [] : [`${release}: ${digest} has no build provenance from the release workflow: ${provenance.detail}`];
+  if (RECORDED_BEFORE_VERDICTS[release]?.image === digest) return problems;
+  const verdict = verifyAttestation(reference, run, verifyVerdictArgs);
+  return verdict.ok ? problems : [...problems, `${release}: ${digest} has no signed verdict: ${verdict.detail}`];
 }
 
 // `results` is `[{file, result}]`. `lookup(reference)` answers as registry-digest's does,
@@ -95,9 +122,16 @@ export function checkRecorded(results, {lookup, verify, verifyFile, verdict}) {
 
 function main() {
   const targets = process.argv.slice(2);
-  if (targets.length === 0) {
+  const ofImage = targets[0] === '--image';
+  if (targets.length === 0 || (ofImage && !(targets.length === 3 && /^sha256:[0-9a-f]{64}$/.test(targets[2])))) {
     console.error('usage: node scripts/registry-check.mjs <result.json | directory>...');
+    console.error('       node scripts/registry-check.mjs --image <project>/<version> <sha256:digest>');
     process.exit(2);
+  }
+  if (ofImage) {
+    const problems = checkImage(targets[1], targets[2]);
+    for (const problem of problems) console.error(`ERROR: ${problem}`);
+    process.exit(problems.length > 0 ? 1 : 0);
   }
   let problems;
   let count = 0;

@@ -372,7 +372,9 @@ jobs:
   latest:
     name: latest names the highest released image
     # After `verify`, not only `publish`: `latest` never moves to a digest whose
-    # attestation GitHub has not accepted.
+    # attestations GitHub has not accepted. `verify` asks about the image this run pushed,
+    # and the highest release can be another one, so the job asks again about the image it
+    # is about to name.
     needs: [publish, verify]
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -388,6 +390,7 @@ jobs:
     permissions:
       contents: read # read this repository, for its scripts
       packages: write # retag `latest` in this repository's package
+      attestations: read # verify the attestations of the image `latest` is to name
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -398,19 +401,23 @@ jobs:
       # without a rebuild, so it is the same digest and the same attestation. A higher
       # tag with no image is passed over, so `latest` only ever names a published
       # release. A lookup that fails for any other reason stops the job: an older
-      # release must not take `latest` because the registry did not answer.
+      # release must not take `latest` because the registry did not answer. So does an
+      # image without both attestations, which a run leaves behind when it stops after
+      # the push: `latest` stays where it was until that release is run again.
       - name: Point latest at the highest released image
         env:
           GHCR_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           echo "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           while read -r tag; do
             [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || continue
             status=0
-            node scripts/registry-digest.mjs "${IMAGE}:${tag#v}" > /dev/null || status=$?
+            digest="$(node scripts/registry-digest.mjs "${IMAGE}:${tag#v}")" || status=$?
             if [ "$status" -eq 0 ]; then
-              docker buildx imagetools create --tag "${IMAGE}:latest" "${IMAGE}:${tag#v}"
+              node scripts/registry-check.mjs --image "dpp-core/${tag#v}" "$digest"
+              docker buildx imagetools create --tag "${IMAGE}:latest" "${IMAGE}@${digest}"
               echo "latest: ${tag#v}"
               exit 0
             elif [ "$status" -eq 3 ]; then

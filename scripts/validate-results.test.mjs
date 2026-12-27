@@ -150,6 +150,9 @@ test('in the ledger, the report and verify.txt must be beside a result', () => {
 test('the rows are the ones the report beside the result counts', () => {
   const result = good();
   assert.deepEqual(checkBeside(result, {report: reportOf(result.rows), verify: result.attestation.output}, true), []);
+  const started = (start) => checkBeside(result, {report: {...reportOf(result.rows), stats: {start}}, verify: result.attestation.output}, true);
+  assert.deepEqual(started(result.run.date.replace('Z', '.686Z')), []);
+  assert.match(started('2020-01-01T00:00:00.000Z').join(), /\/run\/date: is .*, and report\.json beside it says the run started at 2020-01-01/);
   const problems = checkBeside(result, {report: reportOf({passed: 6, failed: 0, skipped: 1}), verify: result.attestation.output}, true);
   assert.match(problems.join('\n'), /\/rows\/passed: is 5, and report\.json beside it counts 6/);
   assert.match(problems.join('\n'), /\/rows\/skipped: is 2, and report\.json beside it counts 1/);
