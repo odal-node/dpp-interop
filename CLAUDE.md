@@ -80,7 +80,7 @@ actionlint && zizmor .github             # the workflows
 
 1. Titles under 50 characters, imperative ("add fix", not "added fix").
 2. Conventional Commits: `<type>(scope): <subject>`, with `feat`, `fix`, `docs`, `refactor`, `test`, `ci` and `chore`. The scope is the area touched (`release`, `canary`, `image`, `schema`, `scripts`, `docs`), never the repository's own name.
-3. Never include `Co-Authored-By` or any AI attribution.
+3. Leave out `Co-Authored-By` and other tool trailers. AI use is normal here and stated once, in [HOW-ITS-MADE.md](https://github.com/odal-node/.github/blob/main/HOW-ITS-MADE.md), which keeps the history readable.
 4. Never commit or push without approval.
 5. Do not put internal planning taxonomy in a commit message or a comment.
 

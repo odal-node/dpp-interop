@@ -2,7 +2,7 @@
 
 Odal Node's released libraries and node, run through test suites that other people wrote and own. Every result here is self-reported, reproducible from a pinned commit, and certifies nothing.
 
-Status: alpha, pre-production.
+Status: alpha, pre-production. Developed with AI coding assistants under one maintainer: see [How this software is made](https://github.com/odal-node/.github/blob/main/HOW-ITS-MADE.md).
 
 ## What runs today
 
