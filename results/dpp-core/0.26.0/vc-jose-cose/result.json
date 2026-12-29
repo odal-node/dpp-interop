@@ -1,0 +1,33 @@
+{
+  "project": "dpp-core",
+  "version": "0.26.0",
+  "source": {
+    "repository": "https://github.com/odal-node/dpp-core",
+    "commit": "6801e350a7a7934c87a356d06cfad21e9536ffd4"
+  },
+  "image": {
+    "name": "ghcr.io/odal-node/vc-jose-cose-suite",
+    "tag": "0.26.0",
+    "digest": "sha256:b72933472fdf430e3e1679085ee93317c490c0ff03860a8f3e082948888a2824"
+  },
+  "suite": {
+    "repository": "https://github.com/w3c/vc-jose-cose-test-suite",
+    "commit": "cf4c93ddf7e1bfef5a3e5db4b9a798b02ea778a9"
+  },
+  "run": {
+    "url": "https://github.com/odal-node/dpp-interop/actions/runs/52527474996",
+    "date": "2026-12-29T13:11:41Z"
+  },
+  "rows": {
+    "ran": 35,
+    "passed": 35,
+    "failed": 0,
+    "skipped": 0
+  },
+  "disclosures": [],
+  "attestation": {
+    "verified": true,
+    "output": "gh attestation verify accepted 1 attestation(s) for ghcr.io/odal-node/vc-jose-cose-suite@sha256:b72933472fdf430e3e1679085ee93317c490c0ff03860a8f3e082948888a2824\n\npredicate type:     https://slsa.dev/provenance/v1\nsigned by:          https://github.com/odal-node/dpp-interop/.github/workflows/release.yml@refs/heads/main\nsource:             https://github.com/odal-node/dpp-interop at 8aa9511f33e3bdeccae3aa02e1fc5b0d2987adc5 (refs/heads/main)\nrun:                https://github.com/odal-node/dpp-interop/actions/runs/52527474996/attempts/1\ncertificate issuer: https://token.actions.githubusercontent.com\ntimestamp (Tlog):   2026-12-29T13:22:09Z\n\ngh attestation verify accepted 1 attestation(s) for ghcr.io/odal-node/vc-jose-cose-suite@sha256:b72933472fdf430e3e1679085ee93317c490c0ff03860a8f3e082948888a2824\n\npredicate type:     https://in-toto.io/attestation/test-result/v0.1\nsigned by:          https://github.com/odal-node/dpp-interop/.github/workflows/release.yml@refs/heads/main\nsource:             https://github.com/odal-node/dpp-interop at 8aa9511f33e3bdeccae3aa02e1fc5b0d2987adc5 (refs/heads/main)\nrun:                https://github.com/odal-node/dpp-interop/actions/runs/52527474996/attempts/1\ncertificate issuer: https://token.actions.githubusercontent.com\ntimestamp (Tlog):   2026-12-29T13:22:13Z\n"
+  },
+  "register": "https://github.com/odal-node/dpp-core/blob/v0.26.0/docs/architecture/STANDARDS.md"
+}

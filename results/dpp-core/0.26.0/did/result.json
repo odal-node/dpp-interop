@@ -1,0 +1,34 @@
+{
+  "project": "dpp-core",
+  "version": "0.26.0",
+  "source": {
+    "repository": "https://github.com/odal-node/dpp-core",
+    "commit": "6801e350a7a7934c87a356d06cfad21e9536ffd4"
+  },
+  "documents": {
+    "file": "implementation.json",
+    "sha256": "b5a943d019103fff079abb42643abcebc6178570e51096751b9558e4d8481613"
+  },
+  "suite": {
+    "repository": "https://github.com/w3c/did-test-suite",
+    "commit": "939b31d07d5b1699340ac0702ec0fa46ffcdef0a"
+  },
+  "run": {
+    "url": "https://github.com/odal-node/dpp-interop/actions/runs/52527479628",
+    "date": "2026-12-29T13:11:28Z"
+  },
+  "rows": {
+    "ran": 259,
+    "passed": 259,
+    "failed": 0,
+    "skipped": 0
+  },
+  "disclosures": [
+    "Only the suite's did-core-properties and did-production test suites ran, over the DID documents the release produced: no DID resolution and no DID method was tested."
+  ],
+  "attestation": {
+    "verified": true,
+    "output": "gh attestation verify accepted 1 attestation(s) for implementation.json@sha256:b5a943d019103fff079abb42643abcebc6178570e51096751b9558e4d8481613\n\npredicate type:     https://slsa.dev/provenance/v1\nsigned by:          https://github.com/odal-node/dpp-interop/.github/workflows/release.yml@refs/heads/main\nsource:             https://github.com/odal-node/dpp-interop at 8aa9511f33e3bdeccae3aa02e1fc5b0d2987adc5 (refs/heads/main)\nrun:                https://github.com/odal-node/dpp-interop/actions/runs/52527479628/attempts/1\ncertificate issuer: https://token.actions.githubusercontent.com\ntimestamp (Tlog):   2026-12-29T13:22:17Z\n\ngh attestation verify accepted 1 attestation(s) for implementation.json@sha256:b5a943d019103fff079abb42643abcebc6178570e51096751b9558e4d8481613\n\npredicate type:     https://in-toto.io/attestation/test-result/v0.1\nsigned by:          https://github.com/odal-node/dpp-interop/.github/workflows/release.yml@refs/heads/main\nsource:             https://github.com/odal-node/dpp-interop at 8aa9511f33e3bdeccae3aa02e1fc5b0d2987adc5 (refs/heads/main)\nrun:                https://github.com/odal-node/dpp-interop/actions/runs/52527479628/attempts/1\ncertificate issuer: https://token.actions.githubusercontent.com\ntimestamp (Tlog):   2026-12-29T13:22:20Z\n"
+  },
+  "register": "https://github.com/odal-node/dpp-core/blob/v0.26.0/docs/architecture/STANDARDS.md"
+}

@@ -1,0 +1,17 @@
+gh attestation verify accepted 1 attestation(s) for ghcr.io/odal-node/vc-jose-cose-suite@sha256:b72933472fdf430e3e1679085ee93317c490c0ff03860a8f3e082948888a2824
+
+predicate type:     https://slsa.dev/provenance/v1
+signed by:          https://github.com/odal-node/dpp-interop/.github/workflows/release.yml@refs/heads/main
+source:             https://github.com/odal-node/dpp-interop at 8aa9511f33e3bdeccae3aa02e1fc5b0d2987adc5 (refs/heads/main)
+run:                https://github.com/odal-node/dpp-interop/actions/runs/52527474996/attempts/1
+certificate issuer: https://token.actions.githubusercontent.com
+timestamp (Tlog):   2026-12-29T13:22:09Z
+
+gh attestation verify accepted 1 attestation(s) for ghcr.io/odal-node/vc-jose-cose-suite@sha256:b72933472fdf430e3e1679085ee93317c490c0ff03860a8f3e082948888a2824
+
+predicate type:     https://in-toto.io/attestation/test-result/v0.1
+signed by:          https://github.com/odal-node/dpp-interop/.github/workflows/release.yml@refs/heads/main
+source:             https://github.com/odal-node/dpp-interop at 8aa9511f33e3bdeccae3aa02e1fc5b0d2987adc5 (refs/heads/main)
+run:                https://github.com/odal-node/dpp-interop/actions/runs/52527474996/attempts/1
+certificate issuer: https://token.actions.githubusercontent.com
+timestamp (Tlog):   2026-12-29T13:22:13Z
