@@ -1,0 +1,17 @@
+gh attestation verify accepted 1 attestation(s) for implementation.json@sha256:b5a943d019103fff079abb42643abcebc6178570e51096751b9558e4d8481613
+
+predicate type:     https://slsa.dev/provenance/v1
+signed by:          https://github.com/odal-node/dpp-interop/.github/workflows/release.yml@refs/heads/main
+source:             https://github.com/odal-node/dpp-interop at 8aa9511f33e3bdeccae3aa02e1fc5b0d2987adc5 (refs/heads/main)
+run:                https://github.com/odal-node/dpp-interop/actions/runs/52527479628/attempts/1
+certificate issuer: https://token.actions.githubusercontent.com
+timestamp (Tlog):   2026-12-29T13:22:17Z
+
+gh attestation verify accepted 1 attestation(s) for implementation.json@sha256:b5a943d019103fff079abb42643abcebc6178570e51096751b9558e4d8481613
+
+predicate type:     https://in-toto.io/attestation/test-result/v0.1
+signed by:          https://github.com/odal-node/dpp-interop/.github/workflows/release.yml@refs/heads/main
+source:             https://github.com/odal-node/dpp-interop at 8aa9511f33e3bdeccae3aa02e1fc5b0d2987adc5 (refs/heads/main)
+run:                https://github.com/odal-node/dpp-interop/actions/runs/52527479628/attempts/1
+certificate issuer: https://token.actions.githubusercontent.com
+timestamp (Tlog):   2026-12-29T13:22:20Z

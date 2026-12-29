@@ -8,7 +8,7 @@ Status: alpha, pre-production.
 
 The [W3C VC-JOSE-COSE test suite](https://github.com/w3c/vc-jose-cose-test-suite), against the `dpp-vc` harness image built from a [dpp-core](https://github.com/odal-node/dpp-core) release. The harness, the checker that holds a run to what dpp-core declares, the feature manifest and the pin of the suite commit all stay in dpp-core. This repository reads them from a dpp-core checkout at the commit being built, and holds none of them. What it holds is the image recipe, the workflows that run and publish a release, and the results.
 
-The [W3C DID test suite](https://github.com/w3c/did-test-suite), over the DID documents `dpp-vc`'s own builder produces from a dpp-core release. The suite's two test suites about documents run, `did-core-properties` and `did-production`, so no DID resolution and no DID method is tested. dpp-core's checker, which judges the run and keeps the suite's report, and the pin of the suite commit stay in dpp-core. No image is involved: the release run attests the documents themselves, and they are recorded beside the result. The first result follows dpp-core 0.26.0, the first release whose checker keeps the report.
+The [W3C DID test suite](https://github.com/w3c/did-test-suite), over the DID documents `dpp-vc`'s own builder produces from a dpp-core release. The suite's two test suites about documents run, `did-core-properties` and `did-production`, so no DID resolution and no DID method is tested. dpp-core's checker, which judges the run and keeps the suite's report, and the pin of the suite commit stay in dpp-core. No image is involved: the release run attests the documents themselves, and they are recorded beside the result. The first result is that of dpp-core 0.26.0, the first release whose checker keeps the report.
 
 Planned: suites run against released [dpp-engine](https://github.com/odal-node/dpp-engine) images.
 
@@ -25,6 +25,7 @@ Their tests, our release: someone else wrote each row and the verdict it expects
 
 | Project | Version | Suite | Rows | Artifact | Run date | Folder |
 | --- | --- | --- | --- | --- | --- | --- |
+| dpp-core | 0.26.0 | vc-jose-cose (`cf4c93ddf7e1`) | 35/35 (skipped 0) | image `sha256:b72933472fdf` | 2026-12-29 | [results/dpp-core/0.26.0/vc-jose-cose](results/dpp-core/0.26.0/vc-jose-cose/) |
 | dpp-core | 0.25.0 | vc-jose-cose (`cf4c93ddf7e1`) | 35/35 (skipped 0) | image `sha256:d0e7f453fe00` | 2026-12-07 | [results/dpp-core/0.25.0/vc-jose-cose](results/dpp-core/0.25.0/vc-jose-cose/) |
 
 ### Who issued it?
@@ -35,7 +36,9 @@ Their tests, our release: someone else wrote each row and the verdict it expects
 
 Their tests, our release: someone else wrote each row and the verdict it expects.
 
-No result yet: [did](https://github.com/w3c/did-test-suite).
+| Project | Version | Suite | Rows | Artifact | Run date | Folder |
+| --- | --- | --- | --- | --- | --- | --- |
+| dpp-core | 0.26.0 | did (`939b31d07d5b`) | 259/259 (skipped 0) | documents `sha256:b5a943d01910` | 2026-12-29 | [results/dpp-core/0.26.0/did](results/dpp-core/0.26.0/did/) |
 <!-- results:end -->
 
 A result is a `result.json` that follows [`schemas/result.schema.json`](schemas/result.schema.json), kept with the suite's raw report under `results/<project>/<version>/<suite>/`. See [`results/README.md`](results/README.md). The questions are in [`results/segments.json`](results/segments.json), and the tables are generated from the results.
